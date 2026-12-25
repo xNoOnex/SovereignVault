@@ -1,6 +1,8 @@
 const OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions";
 const BLOCKED_PROVIDERS = ["OpenAI", "Anthropic", "Google", "Azure", "Bedrock"];
 
+export const DEFAULT_MODEL = "deepseek/deepseek-chat-v3.1";
+
 function safeParseJson(raw) {
   if (!raw || typeof raw !== "string") return null;
   const cleaned = raw
@@ -36,7 +38,7 @@ export async function callOpenRouter({
   if (!apiKey) throw new Error("Missing OpenRouter API key.");
 
   const body = {
-    model: model || "nousresearch/hermes-3-llama-3.1-70b",
+    model: model || DEFAULT_MODEL,
     messages,
     temperature,
     max_tokens: maxTokens,

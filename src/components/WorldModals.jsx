@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import { upgradeWorldWithLore } from "../data/worldLore";
+import { DEFAULT_MODEL } from "../engine/openRouter";
 
 export default function WorldModals({
   world,
@@ -163,7 +164,15 @@ export default function WorldModals({
               onChange={(e) => setSettings((s) => ({ ...s, apiKey: e.target.value }))}
               placeholder="sk-or-v1-..."
             />
-            <label className="small-label">Model</label>
+            <div className="row-gap space-between">
+              <label className="small-label">Model</label>
+              <button
+                className="mini-btn"
+                onClick={() => setSettings((s) => ({ ...s, model: DEFAULT_MODEL }))}
+              >
+                Reset to Default
+              </button>
+            </div>
             <input
               className="full-input"
               value={settings.model}

@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from "react";
 import { upgradeWorldWithLore } from "./data/worldLore";
 import {
+  DEFAULT_MODEL,
   runChannelTurn,
   generateElapsedCatchUp,
   runSanctuaryChat,
@@ -21,6 +22,10 @@ import WorldModals from "./components/WorldModals";
 const STORAGE_WORLD_KEY = "sv_world_v3";
 const STORAGE_SETTINGS_KEY = "sv_settings_v3";
 const ACTIVE_DESCENT_STANCES = ["Actively Descending", "Preparing a Vessel", "Bleeding Through"];
+const DEAD_MODELS = [
+  "nousresearch/hermes-3-llama-3.1-70b",
+  "sao10k/l3.3-euryale-70b"
+];
 
 function loadWorld() {
   try {
@@ -41,9 +46,15 @@ function loadWorld() {
 function loadSettings() {
   try {
     const raw = localStorage.getItem(STORAGE_SETTINGS_KEY);
-    if (raw) return JSON.parse(raw);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (!parsed.model || DEAD_MODELS.includes(parsed.model)) {
+        parsed.model = DEFAULT_MODEL;
+      }
+      return parsed;
+    }
   } catch {}
-  return { apiKey: "", model: "nousresearch/hermes-3-llama-3.1-70b" };
+  return { apiKey: "", model: DEFAULT_MODEL };
 }
 
 export default function App() {
