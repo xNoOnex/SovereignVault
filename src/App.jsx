@@ -10,6 +10,8 @@ import {
   generateMortalBoardChatter,
   generateAmbientGodBoardPost,
   generateIncomingGodDm,
+  generateBountyUpdate,
+  generateCosmicShift,
   getActiveCalendarEvents
 } from "./engine/openRouter";
 import BoardsTab from "./components/BoardsTab";
@@ -49,6 +51,7 @@ export default function App() {
   const [settings, setSettings] = useState(loadSettings);
   const [tab, setTab] = useState("channel");
   const [hasUnreadBoards, setHasUnreadBoards] = useState(false);
+  const [autoPilot, setAutoPilot] = useState(false);
 
   const [activeCharId, setActiveCharId] = useState("gideon-hale");
   const [channelLog, setChannelLog] = useState(() => {
@@ -86,6 +89,7 @@ export default function App() {
   const channelEndRef = useRef(null);
   const tabRef = useRef(tab);
   tabRef.current = tab;
+  const autoCatchupDone = useRef(false);
 
   useEffect(() => {
     try { localStorage.setItem(STORAGE_WORLD_KEY, JSON.stringify(world)); } catch {}
@@ -169,12 +173,84 @@ export default function App() {
       ? [...(clocked.chronicle || []), `Day ${nextDay}: ${update.chronicleEntry}`]
       : clocked.chronicle;
 
+    return { ...clocked, npcs: nextNpcs, gods: nextGods, factions: nextFactions, chronicle: nextChronicle };
+  }
+
+  function applyCosmicShift(w, shift) {
+    if (!shift?.type) return w;
+    const timeStr = `Day ${w.day} · ${String(w.hour).padStart(2, "0")}:00`;
+    let nextGods = [...w.gods];
+
+    if (shift.type === "birth" && shift.newGod?.name) {
+      const ng = shift.newGod;
+      const newEntry = {
+        id: `god-${Date.now()}`,
+        name: ng.name,
+        tier: ng.tier || "Undergod",
+        domain: ng.domain || "Unknown",
+        realm: ng.realm || "The Under-Weave",
+        descentStance: ng.descentStance || "Semi-Manifested",
+        descentProgress: Number(ng.descentProgress) || 35,
+        sanctuary: ng.sanctuary || { name: "Unformed Pocket", description: "A newly crystallized sanctuary." },
+        backstory: ng.backstory || shift.summary,
+        skills: ng.skills || ["Newborn Spark"],
+        history: [`Day ${w.day}: Formed during a cosmic shift. ${shift.summary}`],
+        opinions: {}
+      };
+      nextGods = [...nextGods, newEntry];
+    } else if (shift.type === "death" && shift.deadGodName) {
+      const target = shift.deadGodName.toLowerCase();
+      nextGods = nextGods.map((g) =>
+        !g.isPlayer && g.tier !== "Primordial God" && g.name.toLowerCase().includes(target)
+          ? {
+              ...g,
+              deceased: true,
+              causeOfDeath: shift.cause || shift.summary,
+              history: [...(g.history || []), `Day ${w.day}: Deceased — ${shift.cause || shift.summary}`]
+            }
+          : g
+      );
+    } else if (shift.type === "transfer" && shift.fromGodName && shift.toGodName) {
+      const fromT = shift.fromGodName.toLowerCase();
+      const toT = shift.toGodName.toLowerCase();
+      const mode = shift.willing ? "willingly transferred" : "forcibly usurped";
+      nextGods = nextGods.map((g) => {
+        if (!g.isPlayer && g.tier !== "Primordial God" && g.name.toLowerCase().includes(fromT)) {
+          return {
+            ...g,
+            deceased: Boolean(shift.fromDies),
+            causeOfDeath: shift.fromDies ? `Power ${mode} by ${shift.toGodName}` : g.causeOfDeath,
+            descentProgress: Math.max(0, (g.descentProgress || 0) - 25),
+            history: [...(g.history || []), `Day ${w.day}: Domain ${mode} to ${shift.toGodName}.`]
+          };
+        }
+        if (g.name.toLowerCase().includes(toT)) {
+          return {
+            ...g,
+            domain: shift.gainedDomain ? `${g.domain} & ${shift.gainedDomain}` : g.domain,
+            descentProgress: Math.min(100, (g.descentProgress || 0) + 15),
+            history: [...(g.history || []), `Day ${w.day}: Absorbed power from ${shift.fromGodName} (${mode}).`]
+          };
+        }
+        return g;
+      });
+    }
+
+    const newsItem = {
+      id: `news-cosmic-${Date.now()}`,
+      headline: shift.headline || "COSMIC SHIFT DETECTED IN THE PANTHEON",
+      region: "Cosmic / Global",
+      body: shift.summary || "The divine balance has shifted.",
+      time: timeStr
+    };
+
     return {
-      ...clocked,
-      npcs: nextNpcs,
+      ...w,
       gods: nextGods,
-      factions: nextFactions,
-      chronicle: nextChronicle
+      lastCosmicDay: w.day,
+      lastCosmicHour: w.hour,
+      globalNews: [newsItem, ...(w.globalNews || [])].slice(0, 20),
+      chronicle: [...(w.chronicle || []), `Day ${w.day} [Cosmic Shift]: ${shift.summary}`]
     };
   }
 
@@ -186,7 +262,7 @@ export default function App() {
     if (daysSinceDescent >= 2) {
       const steps = Math.floor(daysSinceDescent / 2);
       const tickedGods = nextWorld.gods.map((g) => {
-        if (g.isPlayer || !ACTIVE_DESCENT_STANCES.includes(g.descentStance)) return g;
+        if (g.isPlayer || g.deceased || !ACTIVE_DESCENT_STANCES.includes(g.descentStance)) return g;
         const oldVal = g.descentProgress || 0;
         const bump = Math.min(100, oldVal + steps * (Math.random() < 0.5 ? 1 : 2));
         [50, 75, 90].forEach((th) => {
@@ -219,7 +295,7 @@ export default function App() {
       const { god, th } = thresholdCrossers[0];
       fireGodDm(god, `Descent progress just crossed ${th}%`);
     } else if ((workingWorld.chronicle?.length || 0) > (prevWorld.chronicle?.length || 0)) {
-      const pool = workingWorld.gods.filter((g) => !g.isPlayer);
+      const pool = workingWorld.gods.filter((g) => !g.isPlayer && !g.deceased);
       const pick = pool[Math.floor(Math.random() * pool.length)];
       if (pick) fireGodDm(pick, "Major Chronicle event occurred");
     }
@@ -269,15 +345,41 @@ export default function App() {
         })
         .catch(() => {});
     }
+
+    const lastBountyH = (prevWorld.lastBountyDay || prevWorld.day) * 24 + (prevWorld.lastBountyHour || 0);
+    if (totalH - lastBountyH >= 18) {
+      generateBountyUpdate({ apiKey: settings.apiKey, model: settings.model, world: workingWorld })
+        .then((b) => {
+          if (!b) return;
+          setWorld((w) => ({ ...w, lastBountyDay: w.day, lastBountyHour: w.hour, bounties: [b, ...(w.bounties || [])].slice(0, 15) }));
+          markBoardsUnread();
+        })
+        .catch(() => {});
+    }
+
+    const lastCosmicH = (prevWorld.lastCosmicDay || prevWorld.day) * 24 + (prevWorld.lastCosmicHour || 0);
+    if (totalH - lastCosmicH >= 24) {
+      generateCosmicShift({ apiKey: settings.apiKey, model: settings.model, world: workingWorld })
+        .then((shift) => {
+          if (!shift?.type) return;
+          setWorld((w) => applyCosmicShift(w, shift));
+          markBoardsUnread();
+        })
+        .catch(() => {});
+    }
   }
 
-  async function handleSendChannel() {
-    if (!channelInput.trim() || busy) return;
+  async function handleSendChannel(overridePrompt = null, silentUser = false) {
+    const text = (overridePrompt !== null ? overridePrompt : channelInput).trim();
+    if (!text || busy) return;
     setErrorMsg("");
-    const text = channelInput.trim();
-    const nextLog = [...channelLog, { id: `u-${Date.now()}`, role: "user", text }];
-    setChannelLog(nextLog);
-    setChannelInput("");
+    const nextLog = silentUser
+      ? channelLog
+      : [...channelLog, { id: `u-${Date.now()}`, role: "user", text }];
+    if (!silentUser) {
+      setChannelLog(nextLog);
+      setChannelInput("");
+    }
     setBusy(true);
 
     try {
@@ -300,12 +402,12 @@ export default function App() {
     }
   }
 
-  async function handleUpdateToNow() {
+  async function handleUpdateToNow(forcedHours = null) {
     if (busy) return;
     setErrorMsg("");
     setBusy(true);
     const rawHours = Math.floor((Date.now() - (world.lastRealSync || Date.now())) / 3600000);
-    const elapsedHours = Math.min(168, Math.max(1, rawHours));
+    const elapsedHours = forcedHours || Math.min(168, Math.max(1, rawHours));
     const advancedWorld = advanceClock(world, elapsedHours);
 
     try {
@@ -331,6 +433,34 @@ export default function App() {
       setBusy(false);
     }
   }
+
+  // Auto-catchup when reopening the app after 1+ real hours
+  useEffect(() => {
+    if (autoCatchupDone.current || !settings.apiKey) return;
+    const rawHours = Math.floor((Date.now() - (world.lastRealSync || Date.now())) / 3600000);
+    if (rawHours >= 1) {
+      autoCatchupDone.current = true;
+      handleUpdateToNow();
+    } else {
+      autoCatchupDone.current = true;
+    }
+  }, [settings.apiKey]);
+
+  // Idle Auto-Pilot while app is open
+  useEffect(() => {
+    if (!autoPilot || !settings.apiKey) return;
+    const id = setInterval(() => {
+      if (busy || tabRef.current !== "channel") return;
+      const prompts = [
+        "Continue the scene naturally as a silent observer. Let the character act on their own.",
+        "Generate a grounded slice-of-life moment—maintenance, a meal, local chatter, or quiet travel.",
+        "Introduce a minor local street encounter or overheard rumor at their current location."
+      ];
+      const pick = prompts[Math.floor(Math.random() * prompts.length)];
+      handleSendChannel(pick, true);
+    }, 45000);
+    return () => clearInterval(id);
+  }, [autoPilot, busy, settings.apiKey, world, channelLog]);
 
   function pullIntoSanctuary(npcId) {
     const npc = world.npcs.find((n) => n.id === npcId);
@@ -435,8 +565,8 @@ export default function App() {
                   <option key={n.id} value={n.id}>{n.name} — {n.location}</option>
                 ))}
               </select>
-              <button className="mini-btn" onClick={handleUpdateToNow} disabled={busy}>
-                {busy ? "..." : "Update to Now"}
+              <button className="mini-btn" onClick={() => handleUpdateToNow()} disabled={busy}>
+                {busy ? "..." : "Update"}
               </button>
               <button className="mini-btn" onClick={() => pullIntoSanctuary(activeCharId)}>Pull</button>
             </div>
@@ -472,6 +602,49 @@ export default function App() {
               <div ref={channelEndRef} />
             </div>
 
+            <div className="observer-bar">
+              <button
+                className="mini-btn"
+                disabled={busy}
+                onClick={() =>
+                  handleSendChannel("Continue the scene naturally as a silent observer. Let the story unfold on its own.", true)
+                }
+              >
+                Continue
+              </button>
+              <button
+                className="mini-btn"
+                disabled={busy}
+                onClick={() =>
+                  handleSendChannel("Write a grounded slice-of-life downtime scene—gear maintenance, a meal, local bar chatter, weather, or off-the-clock letters.", true)
+                }
+              >
+                Slice of Life
+              </button>
+              <button
+                className="mini-btn"
+                disabled={busy}
+                onClick={() =>
+                  handleSendChannel("Introduce a random local street encounter, traveler, or overheard rumor at their current location.", true)
+                }
+              >
+                Encounter
+              </button>
+              <button
+                className="mini-btn"
+                disabled={busy}
+                onClick={() => handleUpdateToNow(4)}
+              >
+                Skip 4h
+              </button>
+              <button
+                className={`mini-btn ${autoPilot ? "active-pill" : ""}`}
+                onClick={() => setAutoPilot((v) => !v)}
+              >
+                {autoPilot ? "● Auto-Pilot" : "○ Auto-Pilot"}
+              </button>
+            </div>
+
             <div className="composer">
               <input
                 value={channelInput}
@@ -480,7 +653,7 @@ export default function App() {
                 placeholder="Direct the scene, whisper, or advance time..."
                 disabled={busy}
               />
-              <button className="primary-btn" onClick={handleSendChannel} disabled={busy}>{busy ? "..." : "Send"}</button>
+              <button className="primary-btn" onClick={() => handleSendChannel()} disabled={busy}>{busy ? "..." : "Send"}</button>
             </div>
           </div>
         )}

@@ -416,3 +416,32 @@ h4 {
   border-radius: 12px;
   padding: 14px;
 }
+
+.observer-bar {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  padding: 2px 0;
+  flex-shrink: 0;
+}
+
+.observer-bar .mini-btn {
+  white-space: nowrap;
+}
+
+.active-pill {
+  border-color: var(--ok);
+  color: var(--ok);
+  background: rgba(63, 191, 127, 0.12);
+}
+
+.deceased-card {
+  opacity: 0.55;
+  border-color: #23262e;
+}
+
+.deceased-badge {
+  color: #ff9c9c;
+  border-color: var(--danger);
+  background: rgba(224, 82, 82, 0.14);
+}

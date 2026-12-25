@@ -98,6 +98,7 @@ export function buildSelectiveContext(world, activeChar, recentText = "") {
 
   const matchedGods = (world.gods || [])
     .filter((g) => {
+      if (g.deceased) return false;
       const cleanName = g.name.replace(/[\[\]]/g, "").toLowerCase();
       if (haystack.includes(cleanName) || g.descentProgress >= 75) return true;
       const firstWord = cleanName.split(/[\s,]+/).find((w) => w.length > 4);
@@ -307,12 +308,12 @@ export async function summarizeSanctuaryVisit({ apiKey, model, guestChar, histor
 export async function runBoardReplies({ apiKey, model, world, recentPosts, userPost, asAnonymous }) {
   const authorLabel = asAnonymous ? "Anonymous" : "[The Quiet Before the First Word]";
   const godList = (world.gods || [])
-    .filter((g) => !g.isPlayer)
+    .filter((g) => !g.isPlayer && !g.deceased)
     .map((g) => `${g.name} (${g.tier} · ${g.domain} · Descent ${g.descentProgress}%): ${g.backstory}`)
     .join("\n");
   const thread = recentPosts.slice(-8).map((p) => `${p.author} (${p.tier}): ${p.text}`).join("\n");
 
-  const prompt = `Simulate the Constellation Board—a divine forum where gods argue and react.
+  const prompt = `Simulate the Constellation Board—a divine forum where living gods argue and react.
 Available Gods:\n${godList}\n\nRecent Thread:\n${thread}\n\nNew Post by ${authorLabel}:\n"${userPost}"
 Generate 2 to 3 distinct, in-character god replies. Return ONLY valid JSON:
 { "replies": [{ "author": "[Exact God Name]", "tier": "God Tier", "text": "1-3 punchy sentences" }] }`;
@@ -331,9 +332,9 @@ Generate 2 to 3 distinct, in-character god replies. Return ONLY valid JSON:
 }
 
 export async function generateAmbientGodBoardPost({ apiKey, model, world }) {
-  const godList = (world.gods || []).filter((g) => !g.isPlayer).map((g) => `${g.name} (${g.tier}, Descent ${g.descentProgress}%)`).join(", ");
+  const godList = (world.gods || []).filter((g) => !g.isPlayer && !g.deceased).map((g) => `${g.name} (${g.tier}, Descent ${g.descentProgress}%)`).join(", ");
   const prompt = `Generate 1 or 2 spontaneous posts on the Constellation Board on Day ${world.day} · ${String(world.hour).padStart(2, "0")}:00.
-Gods: ${godList}.
+Living Gods: ${godList}.
 Recent Chronicle: ${(world.chronicle || []).slice(-3).join(" | ")}.
 Active Hazards: ${(world.activeHazards || []).map((h) => h.name).join(", ") || "None"}.
 Return ONLY valid JSON:
@@ -431,4 +432,48 @@ Return ONLY valid JSON:
       time: `Day ${world.day} · ${String(world.hour).padStart(2, "0")}:00`
     }))
     .filter((p) => p.text.length > 0);
+}
+
+export async function generateBountyUpdate({ apiKey, model, world }) {
+  const prompt = `Generate 1 new post-Crack continental bounty on Day ${world.day} based on recent events: ${(world.chronicle || []).slice(-2).join(" | ")}.
+Return ONLY valid JSON:
+{ "target": "Name or Monster (Faction/Region)", "issuer": "Faction or Council", "reward": "Concrete payout (Mana Cores, fuel, gear)", "status": "Active" }`;
+
+  const raw = await callOpenRouter({ apiKey, model, messages: [{ role: "user", content: prompt }], temperature: 0.85, maxTokens: 200, expectJson: true });
+  const parsed = safeParseJson(raw);
+  if (!parsed?.target || !parsed?.reward) return null;
+  return {
+    id: `b-${Date.now()}`,
+    target: parsed.target,
+    issuer: parsed.issuer || "Station Zero Switchboard",
+    reward: parsed.reward,
+    status: "Active"
+  };
+}
+
+export async function generateCosmicShift({ apiKey, model, world }) {
+  const livingNonPrimordials = (world.gods || [])
+    .filter((g) => !g.isPlayer && !g.deceased && g.tier !== "Primordial God")
+    .map((g) => `${g.name} (${g.tier}, ${g.domain})`)
+    .join(", ");
+
+  const prompt = `Decide if a major cosmic shift occurs in the Pantheon on Day ${world.day}.
+Living Non-Primordial Gods: ${livingNonPrimordials}.
+Recent Chronicle: ${(world.chronicle || []).slice(-3).join(" | ")}.
+
+Choose ONE outcome:
+- "birth": A new Undergod, Transcendent, or Chaos God forms from mortal survival, war, or disaster.
+- "death": One living non-Primordial god is slain or dissolves.
+- "transfer": One living non-Primordial god willingly passes their domain/power to another god, OR is forcibly usurped by another god.
+
+Return ONLY valid JSON matching the chosen type:
+For birth:
+{ "type": "birth", "headline": "ALL CAPS HEADLINE", "summary": "1-2 sentences", "newGod": { "name": "[Name]", "tier": "Undergod|Transcendent|Chaos God", "domain": "Domain", "realm": "The Under-Weave", "descentStance": "Semi-Manifested", "descentProgress": 40, "sanctuary": { "name": "Sanctuary Name", "description": "1 sentence" }, "backstory": "2 sentences", "skills": ["Skill 1", "Skill 2"] } }
+For death:
+{ "type": "death", "headline": "ALL CAPS HEADLINE", "summary": "1-2 sentences", "deadGodName": "[Exact Existing God Name]", "cause": "1 sentence cause of death" }
+For transfer:
+{ "type": "transfer", "headline": "ALL CAPS HEADLINE", "summary": "1-2 sentences", "fromGodName": "[Exact Existing God Name]", "toGodName": "[Exact Existing God Name]", "willing": true, "gainedDomain": "Short domain name", "fromDies": false }`;
+
+  const raw = await callOpenRouter({ apiKey, model, messages: [{ role: "user", content: prompt }], temperature: 0.9, maxTokens: 550, expectJson: true });
+  return safeParseJson(raw);
 }

@@ -69,15 +69,20 @@ export default function CodexTab({
           {world.gods.map((g) => (
             <div
               key={g.id}
-              className="card clickable"
+              className={`card clickable ${g.deceased ? "deceased-card" : ""}`}
               onClick={() => setSelectedGodId(g.id)}
             >
               <div className="card-head">
                 <strong>{g.name}</strong>
-                <span className="badge">{g.tier}</span>
+                <span className={`badge ${g.deceased ? "deceased-badge" : ""}`}>
+                  {g.deceased ? "Deceased" : g.tier}
+                </span>
               </div>
               <div className="tiny-muted">
-                {g.domain} · {g.realm} · Descent: {g.descentProgress}% ({g.descentStance})
+                {g.domain} · {g.realm}
+                {g.deceased
+                  ? ` · Fallen${g.causeOfDeath ? ` (${g.causeOfDeath})` : ""}`
+                  : ` · Descent: ${g.descentProgress}% (${g.descentStance})`}
               </div>
             </div>
           ))}
@@ -91,49 +96,62 @@ export default function CodexTab({
           </button>
           <div className="card-head" style={{ marginTop: 10 }}>
             <strong>{selectedGod.name}</strong>
-            <span className="badge">{selectedGod.tier}</span>
+            <span className={`badge ${selectedGod.deceased ? "deceased-badge" : ""}`}>
+              {selectedGod.deceased ? "Deceased" : selectedGod.tier}
+            </span>
           </div>
           <div className="tiny-muted">
             Domain: {selectedGod.domain} · Realm: {selectedGod.realm}
           </div>
-          <div style={{ marginTop: 10 }}>
-            <label className="small-label">
-              Descent Progress: {selectedGod.descentProgress}% ({selectedGod.descentStance})
-            </label>
-            <input
-              type="range"
-              min={0}
-              max={100}
-              value={selectedGod.descentProgress}
-              onChange={(e) => updateGodDescent(selectedGod.id, e.target.value)}
-              style={{ width: "100%" }}
-            />
-          </div>
-          {!selectedGod.isPlayer && (
-            <div className="row-gap" style={{ marginTop: 8 }}>
-              <button
-                className="primary-btn"
-                onClick={() => onOpenGodDm(selectedGod.id)}
-              >
-                Send Private DM
-              </button>
-              <button
-                className="mini-btn"
-                disabled={busy}
-                onClick={() => handlePeekThoughts(selectedGod)}
-              >
-                {busy ? "..." : "Read God's Thoughts"}
-              </button>
+
+          {selectedGod.deceased ? (
+            <div className="thought-box" style={{ borderLeftColor: "var(--danger)" }}>
+              <strong>Status: Deceased</strong>
+              <p>{selectedGod.causeOfDeath || "Slain or dissolved in a cosmic shift."}</p>
             </div>
+          ) : (
+            <>
+              <div style={{ marginTop: 10 }}>
+                <label className="small-label">
+                  Descent Progress: {selectedGod.descentProgress}% ({selectedGod.descentStance})
+                </label>
+                <input
+                  type="range"
+                  min={0}
+                  max={100}
+                  value={selectedGod.descentProgress}
+                  onChange={(e) => updateGodDescent(selectedGod.id, e.target.value)}
+                  style={{ width: "100%" }}
+                />
+              </div>
+              {!selectedGod.isPlayer && (
+                <div className="row-gap" style={{ marginTop: 8 }}>
+                  <button
+                    className="primary-btn"
+                    onClick={() => onOpenGodDm(selectedGod.id)}
+                  >
+                    Send Private DM
+                  </button>
+                  <button
+                    className="mini-btn"
+                    disabled={busy}
+                    onClick={() => handlePeekThoughts(selectedGod)}
+                  >
+                    {busy ? "..." : "Read God's Thoughts"}
+                  </button>
+                </div>
+              )}
+              {godThoughts[selectedGod.id] && (
+                <div className="thought-box">
+                  <strong>Unfiltered Inner Thoughts:</strong>
+                  <p>{godThoughts[selectedGod.id]}</p>
+                </div>
+              )}
+            </>
           )}
-          {godThoughts[selectedGod.id] && (
-            <div className="thought-box">
-              <strong>Unfiltered Inner Thoughts:</strong>
-              <p>{godThoughts[selectedGod.id]}</p>
-            </div>
-          )}
-          <h4>Sanctuary: {selectedGod.sanctuary?.name}</h4>
-          <p className="msg-text">{selectedGod.sanctuary?.description}</p>
+
+          <h4>Sanctuary: {selectedGod.sanctuary?.name || "None"}</h4>
+          <p className="msg-text">{selectedGod.sanctuary?.description || "Dissolved."}</p>
           <h4>Backstory</h4>
           <p className="msg-text">{selectedGod.backstory}</p>
           <h4>Skills</h4>
