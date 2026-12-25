@@ -209,8 +209,9 @@ export async function runChannelTurn({ apiKey, model, world, activeChar, history
   const recentSnippet = history.slice(-6).map((m) => m.text).join(" ").concat(" ", userInput || "");
   const contextBlock = buildSelectiveContext(world, activeChar, recentSnippet);
 
-  const systemPrompt = `You are the grounded, gritty world-engine for SovereignVault (post-Crack North America).
-Write vivid, concrete third-person prose (2–4 tight paragraphs). No melodrama, no meta-commentary.
+  const systemPrompt = `You are the grounded, gritty, novel-length world-engine for SovereignVault (post-Crack North America).
+Write an immersive, chapter-length third-person scene: 6 to 10 full, rich paragraphs.
+Do NOT summarize or rush through events. Play out full dialogue exchanges, physical staging, body language, ambient environmental details, gear/magic mechanics, and bystander reactions. No meta-commentary.
 Respect local laws, magic costs, and character abilities. Gideon Hale is overpowered against mortals/nobles via Zero-Bleed Spatial Fold and tactical omniscience, but remains mortal compared to the user ([The Quiet Before the First Word]).
 
 ${contextBlock}
@@ -236,7 +237,46 @@ At the very end of your response, append a valid JSON block wrapped in <STATE_UP
     { role: "user", content: userInput }
   ];
 
-  const raw = await callOpenRouter({ apiKey, model, messages: chatMsgs, temperature: 0.85, maxTokens: 1100 });
+  const raw = await callOpenRouter({ apiKey, model, messages: chatMsgs, temperature: 0.85, maxTokens: 4096 });
+  return extractStateUpdate(raw);
+}
+
+export async function generateObserveScene({ apiKey, model, world, activeChar, history }) {
+  const recentSnippet = history.slice(-5).map((m) => m.text).join(" ");
+  const contextBlock = buildSelectiveContext(world, activeChar, recentSnippet);
+
+  const systemPrompt = `You are the grounded, novel-length world-engine for SovereignVault.
+The Primordial ([The Quiet Before the First Word]) is silently observing ${activeChar.name} at Day ${world.day} · ${String(world.hour).padStart(2, "0")}:00 without advancing the clock.
+Write 6 to 10 full, deeply detailed third-person paragraphs showing everything happening right now in and around ${activeChar.location}:
+- What ${activeChar.name} is physically doing, thinking, or noticing in this exact moment.
+- Nearby locals, faction personnel, or travelers—including overheard conversations, unspoken tension, and small slice-of-life details.
+- Any lingering fallout from what just happened in the area, plus subtle signs of mana bleed, regional politics, or divine pressure.
+Do NOT summarize, do NOT jump time forward, and do NOT force a random combat ambush. Let the world breathe.
+
+${contextBlock}
+
+At the very end, append a valid JSON block wrapped in <STATE_UPDATE>...</STATE_UPDATE> with timeAdvanceHours set to 0:
+<STATE_UPDATE>
+{
+  "timeAdvanceHours": 0
+}
+</STATE_UPDATE>`;
+
+  const raw = await callOpenRouter({
+    apiKey,
+    model,
+    messages: [
+      { role: "system", content: systemPrompt },
+      ...history.slice(-6).map((m) => ({
+        role: m.role === "user" ? "user" : "assistant",
+        content: m.text
+      })),
+      { role: "user", content: `Observe ${activeChar.name} and everything unfolding around ${activeChar.location} right now.` }
+    ],
+    temperature: 0.85,
+    maxTokens: 4096
+  });
+
   return extractStateUpdate(raw);
 }
 
@@ -244,10 +284,10 @@ export async function generateElapsedCatchUp({ apiKey, model, world, activeChar,
   const recentSnippet = history.slice(-4).map((m) => m.text).join(" ");
   const contextBlock = buildSelectiveContext(world, activeChar, recentSnippet);
 
-  const systemPrompt = `You are the grounded, gritty world-engine for SovereignVault.
+  const systemPrompt = `You are the grounded, gritty, novel-length world-engine for SovereignVault.
 ${elapsedHours} in-game hours have passed since the Primordial last looked in on ${activeChar.name}.
-Write 2–3 tight, concrete third-person paragraphs showing what ${activeChar.name} did during those ${elapsedHours} hours—deliveries, travel, skirmishes, or regional fallout—and where they are right now at Day ${world.day} · ${String(world.hour).padStart(2, "0")}:00.
-No meta-commentary.
+Write 6 to 10 full, immersive third-person paragraphs playing out what ${activeChar.name} went through during those ${elapsedHours} hours—complete with concrete scenes, dialogue, deliveries, travel, skirmishes, or regional fallout—bringing them right up to Day ${world.day} · ${String(world.hour).padStart(2, "0")}:00.
+Do NOT write a dry summary. Write it like a full book chapter. No meta-commentary.
 
 ${contextBlock}
 
@@ -267,10 +307,10 @@ At the very end, append a valid JSON block wrapped in <STATE_UPDATE>...</STATE_U
     model,
     messages: [
       { role: "system", content: systemPrompt },
-      { role: "user", content: `Advance ${elapsedHours} hours and show what happened to ${activeChar.name}.` }
+      { role: "user", content: `Advance ${elapsedHours} hours and play out in full chapter detail what happened to ${activeChar.name}.` }
     ],
     temperature: 0.85,
-    maxTokens: 900
+    maxTokens: 4096
   });
 
   return extractStateUpdate(raw);
@@ -282,7 +322,7 @@ export async function runSanctuaryChat({ apiKey, model, world, guestChar, histor
 STRICT SANCTUARY RULES:
 - The Still Room is a monochrome expanse outside time where dust hangs frozen and sound exists only because the Primordial permits it.
 - ${guestChar.name} CANNOT leave The Still Room, CANNOT narrate physical-world fights, and CANNOT advance the outside world clock.
-- Stay strictly in character.
+- Stay strictly in character. Write rich, detailed responses with body language and internal weight.
 
 ${contextBlock}`;
 
@@ -295,7 +335,7 @@ ${contextBlock}`;
     { role: "user", content: userInput }
   ];
 
-  return callOpenRouter({ apiKey, model, messages: chatMsgs, temperature: 0.8, maxTokens: 700 });
+  return callOpenRouter({ apiKey, model, messages: chatMsgs, temperature: 0.8, maxTokens: 1600 });
 }
 
 export async function summarizeSanctuaryVisit({ apiKey, model, guestChar, history }) {
@@ -318,9 +358,9 @@ export async function runBoardReplies({ apiKey, model, world, recentPosts, userP
   const prompt = `Simulate the Constellation Board—a divine forum where living gods argue and react.
 Available Gods:\n${godList}\n\nRecent Thread:\n${thread}\n\nNew Post by ${authorLabel}:\n"${userPost}"
 Generate 2 to 3 distinct, in-character god replies. Return ONLY valid JSON:
-{ "replies": [{ "author": "[Exact God Name]", "tier": "God Tier", "text": "1-3 punchy sentences" }] }`;
+{ "replies": [{ "author": "[Exact God Name]", "tier": "God Tier", "text": "2-4 punchy sentences" }] }`;
 
-  const raw = await callOpenRouter({ apiKey, model, messages: [{ role: "user", content: prompt }], temperature: 0.9, maxTokens: 650, expectJson: true });
+  const raw = await callOpenRouter({ apiKey, model, messages: [{ role: "user", content: prompt }], temperature: 0.9, maxTokens: 900, expectJson: true });
   const parsed = safeParseJson(raw);
   const list = Array.isArray(parsed) ? parsed : parsed?.replies || parsed?.posts || [];
   return list
@@ -334,15 +374,26 @@ Generate 2 to 3 distinct, in-character god replies. Return ONLY valid JSON:
 }
 
 export async function generateAmbientGodBoardPost({ apiKey, model, world }) {
-  const godList = (world.gods || []).filter((g) => !g.isPlayer && !g.deceased).map((g) => `${g.name} (${g.tier}, Descent ${g.descentProgress}%)`).join(", ");
-  const prompt = `Generate 1 or 2 spontaneous posts on the Constellation Board on Day ${world.day} · ${String(world.hour).padStart(2, "0")}:00.
-Living Gods: ${godList}.
+  const godList = (world.gods || [])
+    .filter((g) => !g.isPlayer && !g.deceased)
+    .map((g) => `${g.name} (${g.tier}, ${g.domain}, Descent ${g.descentProgress}%)`)
+    .join("\n");
+  const recentThread = (world.boardPosts || [])
+    .slice(-8)
+    .map((p) => `${p.author} (${p.tier}): ${p.text}`)
+    .join("\n");
+
+  const prompt = `Continue the live argument on the Constellation Board on Day ${world.day} · ${String(world.hour).padStart(2, "0")}:00.
+Living Gods:\n${godList}\n
+Recent Board Thread:\n${recentThread || "(Thread just opened)"}\n
 Recent Chronicle: ${(world.chronicle || []).slice(-3).join(" | ")}.
 Active Hazards: ${(world.activeHazards || []).map((h) => h.name).join(", ") || "None"}.
-Return ONLY valid JSON:
-{ "posts": [{ "author": "[Exact God Name]", "tier": "God Tier", "text": "1-2 punchy sentences" }] }`;
 
-  const raw = await callOpenRouter({ apiKey, model, messages: [{ role: "user", content: prompt }], temperature: 0.9, maxTokens: 400, expectJson: true });
+Generate 2 to 3 back-and-forth replies where gods directly quote, mock, threaten, or scheme against what was just posted above—or bring up fresh Chronicle fallout.
+Return ONLY valid JSON:
+{ "posts": [{ "author": "[Exact God Name]", "tier": "God Tier", "text": "2-3 punchy sentences" }] }`;
+
+  const raw = await callOpenRouter({ apiKey, model, messages: [{ role: "user", content: prompt }], temperature: 0.9, maxTokens: 800, expectJson: true });
   const parsed = safeParseJson(raw);
   const timeStr = `Day ${world.day} · ${String(world.hour).padStart(2, "0")}:00`;
   return (parsed?.posts || [])
@@ -360,29 +411,29 @@ export async function runGodDm({ apiKey, model, world, god, dmHistory, userMessa
 Backstory: ${god.backstory}
 History: ${(god.history || []).join(" | ")}
 Descent Status: ${god.descentStance} (${god.descentProgress}%)
-You are in a private 1-on-1 DM with [The Quiet Before the First Word], the eldest Primordial. Reply in character (1–3 crisp paragraphs).`;
+You are in a private 1-on-1 DM with [The Quiet Before the First Word], the eldest Primordial. Reply in character (2–4 crisp paragraphs).`;
 
   const messages = [
     { role: "system", content: systemPrompt },
     ...(dmHistory || []).slice(-10).map((m) => ({ role: m.sender === "You" ? "user" : "assistant", content: m.text })),
     { role: "user", content: userMessage }
   ];
-  return callOpenRouter({ apiKey, model, messages, temperature: 0.85, maxTokens: 500 });
+  return callOpenRouter({ apiKey, model, messages, temperature: 0.85, maxTokens: 900 });
 }
 
 export async function generateIncomingGodDm({ apiKey, model, world, god, reason = "" }) {
-  const prompt = `Write a short, unprompted private DM (2–3 sentences) from ${god.name} (${god.tier}, ${god.domain}, Descent ${god.descentProgress}%) to [The Quiet Before the First Word].
+  const prompt = `Write a short, unprompted private DM (2–4 sentences) from ${god.name} (${god.tier}, ${god.domain}, Descent ${god.descentProgress}%) to [The Quiet Before the First Word].
 Day ${world.day}. ${reason ? `Trigger: ${reason}.` : ""} Recent Chronicle: ${(world.chronicle || []).slice(-1)[0] || "Quiet"}.
 Backstory: ${god.backstory}. Output only the message text.`;
-  return callOpenRouter({ apiKey, model, messages: [{ role: "user", content: prompt }], temperature: 0.9, maxTokens: 250 });
+  return callOpenRouter({ apiKey, model, messages: [{ role: "user", content: prompt }], temperature: 0.9, maxTokens: 350 });
 }
 
 export async function peekGodThoughts({ apiKey, model, world, god }) {
   const prompt = `Reveal the unfiltered, private inner thoughts of ${god.name} (${god.tier}, ${god.domain}, Descent ${god.descentProgress}%) on Day ${world.day}.
 Backstory: ${god.backstory}
 Recent Chronicle: ${(world.chronicle || []).slice(-3).join(" | ")}
-Write 1–2 raw internal paragraphs showing what they hide from other gods or their anxiety about [The Quiet Before the First Word] and Gideon Hale.`;
-  return callOpenRouter({ apiKey, model, messages: [{ role: "user", content: prompt }], temperature: 0.85, maxTokens: 320 });
+Write 2–3 raw internal paragraphs showing what they hide from other gods or their anxiety about [The Quiet Before the First Word] and Gideon Hale.`;
+  return callOpenRouter({ apiKey, model, messages: [{ role: "user", content: prompt }], temperature: 0.85, maxTokens: 600 });
 }
 
 export async function generateGlobalNewsDispatch({ apiKey, model, world }) {
@@ -390,9 +441,9 @@ export async function generateGlobalNewsDispatch({ apiKey, model, world }) {
   const prompt = `Generate 1 fresh continental news dispatch for SovereignVault on Day ${world.day} · ${String(world.hour).padStart(2, "0")}:00.
 Active Events: ${activeEvents || "None"}. Active Hazards: ${(world.activeHazards || []).map((h) => h.name).join(", ") || "None"}.
 Recent Chronicle: ${(world.chronicle || []).slice(-3).join(" | ")}.
-Return ONLY valid JSON: { "headline": "ALL CAPS HEADLINE", "region": "Region Name", "body": "2 crisp sentences." }`;
+Return ONLY valid JSON: { "headline": "ALL CAPS HEADLINE", "region": "Region Name", "body": "3-4 concrete sentences." }`;
 
-  const raw = await callOpenRouter({ apiKey, model, messages: [{ role: "user", content: prompt }], temperature: 0.85, maxTokens: 250, expectJson: true });
+  const raw = await callOpenRouter({ apiKey, model, messages: [{ role: "user", content: prompt }], temperature: 0.85, maxTokens: 350, expectJson: true });
   const parsed = safeParseJson(raw);
   if (!parsed?.headline || !parsed?.body) return null;
   return {
@@ -411,19 +462,25 @@ Current Ladder:\n${current}
 Return ONLY valid JSON:
 { "rankings": [{ "rank": 0, "name": "Gideon Hale (#02)", "tier": "UNRANKED / ANOMALY", "region": "Station Zero (Roaming)", "powerNote": "...", "trend": "—" }] }`;
 
-  const raw = await callOpenRouter({ apiKey, model, messages: [{ role: "user", content: prompt }], temperature: 0.7, maxTokens: 900, expectJson: true });
+  const raw = await callOpenRouter({ apiKey, model, messages: [{ role: "user", content: prompt }], temperature: 0.7, maxTokens: 1000, expectJson: true });
   const parsed = safeParseJson(raw);
   return Array.isArray(parsed?.rankings) && parsed.rankings.length >= 5 ? parsed.rankings : null;
 }
 
 export async function generateMortalBoardChatter({ apiKey, model, world, userPost = "" }) {
-  const prompt = `Generate 2 short, gritty posts for The Switchboard (mortal discussion board) on Day ${world.day}.
-${userPost ? `React to: "${userPost}"` : `Discuss recent news, academy tests, rankings, or rumors about Gideon Hale.`}
+  const recentThread = (world.mortalBoard || [])
+    .slice(0, 6)
+    .map((p) => `${p.author} [${p.tag}]: ${p.text}`)
+    .join("\n");
+
+  const prompt = `Continue the live discussion on The Switchboard (mortal hunter/student/smuggler forum) on Day ${world.day}.
+Recent Switchboard Posts:\n${recentThread || "(Board just opened)"}\n
+${userPost ? `Directly react to this new anonymous post: "${userPost}"` : `Have users reply directly to the posts above, argue over rumors, trade prices, academy tests, or sightings of Gideon Hale.`}
 Recent Chronicle: ${(world.chronicle || []).slice(-2).join(" | ")}.
 Return ONLY valid JSON:
-{ "posts": [{ "author": "Handle (Region)", "tag": "Rankings|Rumor|Academy|Trade", "text": "1-2 grounded sentences" }] }`;
+{ "posts": [{ "author": "Handle (Region)", "tag": "Rankings|Rumor|Academy|Trade", "text": "2-3 grounded sentences" }] }`;
 
-  const raw = await callOpenRouter({ apiKey, model, messages: [{ role: "user", content: prompt }], temperature: 0.9, maxTokens: 350, expectJson: true });
+  const raw = await callOpenRouter({ apiKey, model, messages: [{ role: "user", content: prompt }], temperature: 0.9, maxTokens: 650, expectJson: true });
   const parsed = safeParseJson(raw);
   return (parsed?.posts || [])
     .map((p, idx) => ({
@@ -441,7 +498,7 @@ export async function generateBountyUpdate({ apiKey, model, world }) {
 Return ONLY valid JSON:
 { "target": "Name or Monster (Faction/Region)", "issuer": "Faction or Council", "reward": "Concrete payout (Mana Cores, fuel, gear)", "status": "Active" }`;
 
-  const raw = await callOpenRouter({ apiKey, model, messages: [{ role: "user", content: prompt }], temperature: 0.85, maxTokens: 200, expectJson: true });
+  const raw = await callOpenRouter({ apiKey, model, messages: [{ role: "user", content: prompt }], temperature: 0.85, maxTokens: 250, expectJson: true });
   const parsed = safeParseJson(raw);
   if (!parsed?.target || !parsed?.reward) return null;
   return {

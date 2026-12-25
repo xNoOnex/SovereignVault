@@ -3,6 +3,7 @@ import { upgradeWorldWithLore } from "./data/worldLore";
 import {
   DEFAULT_MODEL,
   runChannelTurn,
+  generateObserveScene,
   generateElapsedCatchUp,
   runSanctuaryChat,
   summarizeSanctuaryVisit,
@@ -413,6 +414,29 @@ export default function App() {
     }
   }
 
+  async function handleObserve() {
+    if (busy) return;
+    setErrorMsg("");
+    setBusy(true);
+    try {
+      const { cleanText } = await generateObserveScene({
+        apiKey: settings.apiKey,
+        model: settings.model,
+        world,
+        activeChar,
+        history: channelLog
+      });
+      setChannelLog((prev) => [
+        ...prev,
+        { id: `obs-${Date.now()}`, role: "assistant", text: cleanText }
+      ]);
+    } catch (err) {
+      setErrorMsg(err.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function handleUpdateToNow(forcedHours = null) {
     if (busy) return;
     setErrorMsg("");
@@ -614,6 +638,9 @@ export default function App() {
             </div>
 
             <div className="observer-bar">
+              <button className="mini-btn" disabled={busy} onClick={handleObserve}>
+                Observe
+              </button>
               <button
                 className="mini-btn"
                 disabled={busy}

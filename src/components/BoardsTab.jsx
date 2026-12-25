@@ -1,6 +1,7 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import {
   runBoardReplies,
+  generateAmbientGodBoardPost,
   runGodDm,
   generateIncomingGodDm,
   generateGlobalNewsDispatch,
@@ -24,6 +25,7 @@ export default function BoardsTab({
   const [postAsAnon, setPostAsAnon] = useState(false);
   const [dmInput, setDmInput] = useState("");
   const [mortalInput, setMortalInput] = useState("");
+  const [liveWatch, setLiveWatch] = useState(false);
 
   const timeStr = `Day ${world.day} · ${String(world.hour).padStart(2, "0")}:00`;
 
@@ -63,7 +65,30 @@ export default function BoardsTab({
               text: r.text,
               time: timeStr
             }))
-          ]
+          ].slice(-40)
+        }));
+      }
+    } catch (err) {
+      setErrorMsg(err.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleWatchGodBoard() {
+    if (busy) return;
+    setBusy(true);
+    setErrorMsg("");
+    try {
+      const posts = await generateAmbientGodBoardPost({
+        apiKey: settings.apiKey,
+        model: settings.model,
+        world
+      });
+      if (posts?.length) {
+        setWorld((w) => ({
+          ...w,
+          boardPosts: [...(w.boardPosts || []), ...posts].slice(-40)
         }));
       }
     } catch (err) {
@@ -163,7 +188,7 @@ export default function BoardsTab({
         userPost: text
       });
       if (posts.length) {
-        setWorld((w) => ({ ...w, mortalBoard: [...posts, ...(w.mortalBoard || [])].slice(0, 30) }));
+        setWorld((w) => ({ ...w, mortalBoard: [...posts, ...(w.mortalBoard || [])].slice(0, 40) }));
       }
     } catch (err) {
       setErrorMsg(err.message);
@@ -171,6 +196,17 @@ export default function BoardsTab({
       setBusy(false);
     }
   }
+
+  useEffect(() => {
+    if (!liveWatch || !settings.apiKey) return;
+    if (boardSubTab !== "constellation" && boardSubTab !== "mortal") return;
+    const id = setInterval(() => {
+      if (busy) return;
+      if (boardSubTab === "constellation") handleWatchGodBoard();
+      if (boardSubTab === "mortal") handlePostMortalBoard(true);
+    }, 20000);
+    return () => clearInterval(id);
+  }, [liveWatch, busy, boardSubTab, settings.apiKey, world]);
 
   return (
     <div className="pane">
@@ -185,7 +221,10 @@ export default function BoardsTab({
           <button
             key={key}
             className={boardSubTab === key ? "active" : ""}
-            onClick={() => setBoardSubTab(key)}
+            onClick={() => {
+              setBoardSubTab(key);
+              if (key !== "constellation" && key !== "mortal") setLiveWatch(false);
+            }}
           >
             {label}
           </button>
@@ -206,12 +245,18 @@ export default function BoardsTab({
               </div>
             ))}
           </div>
-          <div className="card compact-row space-between">
-            <span className="tiny-muted">
-              Posting as: <strong>{postAsAnon ? "Anonymous" : "[The Quiet Before the First Word]"}</strong>
-            </span>
+          <div className="observer-bar">
+            <button className="mini-btn" disabled={busy} onClick={handleWatchGodBoard}>
+              {busy ? "..." : "Watch Next"}
+            </button>
+            <button
+              className={`mini-btn ${liveWatch ? "active-pill" : ""}`}
+              onClick={() => setLiveWatch((v) => !v)}
+            >
+              {liveWatch ? "● Live Watch" : "○ Live Watch"}
+            </button>
             <button className="mini-btn" onClick={() => setPostAsAnon((v) => !v)}>
-              {postAsAnon ? "Use Primordial Name" : "Go Anonymous (Troll)"}
+              {postAsAnon ? "As: Anon" : "As: Primordial"}
             </button>
           </div>
           <div className="composer">
@@ -237,7 +282,7 @@ export default function BoardsTab({
               value={selectedDmGodId}
               onChange={(e) => setSelectedDmGodId(e.target.value)}
             >
-              {world.gods.filter((g) => !g.isPlayer).map((g) => (
+              {world.gods.filter((g) => !g.isPlayer && !g.deceased).map((g) => (
                 <option key={g.id} value={g.id}>
                   {g.name} ({g.tier})
                 </option>
@@ -309,12 +354,6 @@ export default function BoardsTab({
 
       {boardSubTab === "mortal" && (
         <>
-          <div className="row-gap space-between">
-            <div className="section-title">The Switchboard (Mortal Forum)</div>
-            <button className="mini-btn" disabled={busy} onClick={() => handlePostMortalBoard(true)}>
-              Pull Chatter
-            </button>
-          </div>
           <div className="feed">
             {(world.mortalBoard || []).map((p) => (
               <div key={p.id} className="card">
@@ -326,6 +365,17 @@ export default function BoardsTab({
                 <div className="tiny-muted">{p.time}</div>
               </div>
             ))}
+          </div>
+          <div className="observer-bar">
+            <button className="mini-btn" disabled={busy} onClick={() => handlePostMortalBoard(true)}>
+              {busy ? "..." : "Watch Next"}
+            </button>
+            <button
+              className={`mini-btn ${liveWatch ? "active-pill" : ""}`}
+              onClick={() => setLiveWatch((v) => !v)}
+            >
+              {liveWatch ? "● Live Watch" : "○ Live Watch"}
+            </button>
           </div>
           <div className="composer">
             <input
