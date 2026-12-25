@@ -1,299 +1,836 @@
-export const PLAYER_IDENTITY = {
-  nickname: '[The Quiet Before the First Word]',
-  anonHandle: '[Masked Star]',
-  tier: 'Primordial God',
-  domain: 'Silence and Severance',
-  desc: 'One of the oldest and strongest entities in existence, reclusive enough that younger gods treat you as a myth. You can pause time, sever fate, and pull mortals out of reality untouched.'
-};
-
-export const DIVINE_TIERS = [
-  { tier: 'Primordial Gods', desc: 'Older than systems and realms; living concepts (your tier).' },
-  { tier: 'Outer Gods', desc: 'Alien entities beyond the dimensional membrane whose gaze warps physics and minds.' },
-  { tier: 'Overgods', desc: 'Rulers of entire pantheons and multi-world hierarchies.' },
-  { tier: 'Chaos Gods', desc: 'Agents of entropy, mutation, and broken rules feasting on the Great Crack.' },
-  { tier: 'Devilgods', desc: 'Sovereign contract-brokers of ambition, blood pacts, and torment.' },
-  { tier: 'Gods', desc: 'Standard deities ruling defined domains (war, sun, forge, death).' },
-  { tier: 'Undergods', desc: 'Lesser or fallen deities clinging to subways, ruins, shadows, and scavengers.' },
-  { tier: 'Transcendents', desc: 'Mortals who shattered their limits and reached near-godhood without a divine throne.' },
-  { tier: 'Demigods', desc: 'Half-divine champions walking the physical US as warlords or generals.' }
-];
-
-export const DIVINE_FACTIONS = [
-  {
-    id: 'first_silence',
-    name: 'The First Silence',
-    tiers: 'Primordial Gods',
-    members: '[The Quiet Before the First Word], [The Unwritten Horizon], [The Hollow Loom]',
-    agenda: 'Reclusive ancients who rarely interfere. Younger pantheons freeze when any of them speak.'
-  },
-  {
-    id: 'gilded_pantheon',
-    name: 'The Gilded Pantheon',
-    tiers: 'Overgods & Gods',
-    members: '[Sol-Invictus], [Lady of the Iron Scales], [Sovereign of the Dawn]',
-    agenda: 'Turn the stretched US into an orderly mana-farm via spawned empires like the Solari Dominion.'
-  },
-  {
-    id: 'abyssal_exchange',
-    name: 'The Abyssal Exchange',
-    tiers: 'Devilgods',
-    members: '[Arch-Devilgod Malakor], [The Crimson Ledger], [Broker of Ash]',
-    agenda: 'Treat the Great Crack as a gold rush of desperate human blood and soul contracts.'
-  },
-  {
-    id: 'unbound_maelstrom',
-    name: 'The Unbound Maelstrom',
-    tiers: 'Chaos Gods',
-    members: '[The Laughing Static], [The Rot-Weaver], [Dice-Breaker]',
-    agenda: 'Sabotage Overgod empires and drop random anomalies just to watch order burn.'
-  },
-  {
-    id: 'far_rim',
-    name: 'The Far Rim',
-    tiers: 'Outer Gods',
-    members: '[The Unblinking Rift], [Static Beyond the Glass]',
-    agenda: 'Peer through California\'s Scar; their presence warps gravity and drives lesser gods mad.'
-  },
-  {
-    id: 'gutter_court',
-    name: 'The Gutter Court',
-    tiers: 'Undergods & Transcendents',
-    members: '[Saint of the Third Rail], [Rust-King], [Blade That Refused Heaven]',
-    agenda: 'Scrappy street-level deities and ascended mortals who hate Overgods and back underdogs.'
-  }
-];
-
-export const WORLD_HISTORY = [
-  'The Great Crack: Ten days ago, a dimensional overload split the sky over Midtown Manhattan. 8 million dropped to 800,000 in 48 hours as Dimensional Energy mutated concrete, flooded subways with mana-fog, and dropped fantasy races into the boroughs.',
-  'The Great Expansion: Dimensional Energy physically stretched the continent to fit colliding realms. Ancient forests, jagged peaks, and glass wastelands inserted themselves between US cities. GPS is dead and interstate distances multiplied.',
-  'Currency & Trade: Pre-Crack cash is worthless. Trade runs on Mana Cores (mutant drops powering tech and big deals), Brass Rail Chits (water/ammo-backed tokens in the Northeast), and Barter (medicine, clean water, pre-Crack firearms).',
-  'Mana-Weather & Waystations: Unstable mana triggers Mana Storms (fried electronics, wild magic), Ash-Fall from California, and distance-warping Rift-Fog. Neutral Waystations enforce weapon-holster truces for caravans.'
-];
+import {
+  GOD_PROFILES,
+  REALMS,
+  ORIGIN_MYTH,
+  STARTER_BOARD_POSTS,
+  STARTER_GOD_DMS
+} from "./godsLore";
+import {
+  COSMIC_LAWS,
+  KINGDOM_LAWS,
+  MAGIC_SCHOOLS,
+  BESTIARY,
+  DISASTER_PRESETS,
+  CONTINENTAL_CALENDAR
+} from "./lawsAndMagic";
 
 export const LANGUAGES = [
-  { name: 'English', note: 'Old-World tongue spoken by US survivors, FRCC, and The Wardens.' },
-  { name: 'Spanish', note: 'Old-World tongue widespread across the Southwest and boroughs.' },
-  { name: 'High Aethel', note: 'Formal imperial arcane tongue of summoned nobles, High Elves, Seraphim, and scrolls.' },
-  { name: 'Korrish', note: 'Blunt Dwarven/Goblin trade cant used by The Brass Rail and Iron Boroughs.' },
-  { name: 'Sylvan / Beast-Cant', note: 'Spoken words, clicks, and scent/body cues used by Beastkin, Druids, and Fae.' },
-  { name: 'Rift-Pidgin', note: 'Broken mashup of English, Spanish, and Korrish used in waystations.' }
+  "English",
+  "Spanish",
+  "High Aethel (Elven/Imperial)",
+  "Korrish (Dwarven/Forge-Cant)",
+  "Sylvan / Beast-Cant",
+  "Rift-Pidgin (Trade Slang)"
 ];
 
 export const REGIONS = [
   {
-    id: 'nyc',
-    name: 'New York & Northeast (The Concrete Rift)',
-    summary: 'Ground Zero. Mutated skyscrapers, mana-fogged subways, and turf wars between FRCC, Wardens, Brass Rail, Aegis Compact, Choir, and Crimson Meridian.',
-    hazards: 'Subway Stalkers, Rift-Fog, FRCC patrols, Crimson Meridian hunters.'
+    id: "solari-dominion",
+    name: "The Solari Dominion (Southwest)",
+    geography: "Arizona, New Mexico, and the obsidian Sun-Glass Wastes.",
+    capital: "Helios Spire (Floating Citadel)",
+    academy: "The Crucible of Dawn",
+    summary:
+      "Ruled by three Great Houses beneath Overgod [Sol-Invictus]. Surrounded by three desert water-baronies (Aquifer Compact, Iron-Pipe Syndicate, Red-Rock Cisterns) and the neutral waystation Crossroads 40."
   },
   {
-    id: 'southwest',
-    name: 'Arizona & New Mexico (Solari Dominion & Glass Wastes)',
-    summary: 'The Solari Dominion—a sun-worshiping empire ruled from floating Helios Spire—spawned in the expanded Sonoran Desert, ringed by obsidian Sun-Glass Wastes and armed water-baronies.',
-    hazards: 'Dimensional heat, Glass-Vipers, Drakekin patrols, Solari annexation squads.'
+    id: "concrete-rift",
+    name: "The Concrete Rift (NYC & Northeast)",
+    geography: "Vertical skyscraper ruins, flooded subways, and expanding border cliffs.",
+    capital: "Fort Battery / Grand Central Black Market",
+    academy: "The Bastion Institute",
+    summary:
+      "Ground Zero of the Great Crack. Six factions—FRCC, DUR Wardens, The Brass Rail, The Aegis Compact, The Iron Boroughs, and The Crimson Meridian—fight for control of vertical real estate."
   },
   {
-    id: 'midwest',
-    name: 'Kansas & Nebraska (The Sylvan Courts / Elderwood)',
-    summary: 'A mile-high ancient forest swallowed the Great Plains. High Elf Dawn Court and Dark Elf Umbral Court skirmish under the canopy while human rail-towns pay border tolls.',
-    hazards: 'Timber-Golems, Elven patrols, shifting trails.'
+    id: "sylvan-courts",
+    name: "The Sylvan Courts (Midwest Elderwood)",
+    geography: "Mile-high jungle canopy swallowing Kansas and Nebraska in permanent twilight.",
+    capital: "Dawn Canopy & Umbral Root-Caverns",
+    academy: "The Root-Warden Conservatory",
+    summary:
+      "Split between High Lord Thaelen's Dawn Court, Matron Syllana's Umbral Court, Pack-Alpha Fenrik's Beastkin, and the human Iron-Spur Rail Towns along the timberline."
   },
   {
-    id: 'texas_gulf',
-    name: 'Texas & Gulf Coast (Iron Confederacy & Drowned Sovereignty)',
-    summary: 'Inland Texas runs oil-rig fortresses and Monster-Hunter Guilds. Coastal Houston and New Orleans flooded into the toxic Abyssal Bayou ruled by Merfolk and Lizardmen.',
-    hazards: 'Abyssal Leviathans, toxic floodwaters, guild turf wars.'
+    id: "texas-gulf",
+    name: "Texas & The Gulf Coast",
+    geography: "Dry oil-soaked highways inland; 200-foot flooded skyscraper swamp along the Gulf.",
+    capital: "San Antonio Iron-Yard / USS Resolute (Free Flotilla)",
+    academy: "The Iron-Yard Proving Grounds & The Drydock War-College",
+    summary:
+      "Divided between the Iron Confederacy's armored war-rigs, the Free Flotilla's welded naval armada and Buoy-Depots, and High Tide-Lord Vaelis's submerged Drowned Sovereignty."
   },
   {
-    id: 'rockies_pnw',
-    name: 'Rockies & PNW (Deep-Hold Clans & The White Silence)',
-    summary: 'The Rockies doubled in scale; Dwarves and Living Armor forged subterranean mana-steel holds. Seattle and Portland are buried under a permanent magical blizzard.',
-    hazards: 'Lethal blizzards, frost-mutants, Rift-Drakes.'
+    id: "rockies-pnw",
+    name: "The Rockies & Pacific Northwest",
+    geography: "Doubled mountain peaks and The White Silence—a permanent -60°F blizzard over Seattle and Portland.",
+    capital: "Deep-Hold Stone Gates / Seattle Steam-Core",
+    academy: "The Hearth-Forge Conservatory",
+    summary:
+      "Home to High Thane Brokk's Dwarven Deep-Hold Clans, the Hollow Legion of Living Armor, and the surviving Iron-Lung Enclaves fighting to keep their thermal boilers lit."
   },
   {
-    id: 'california',
-    name: 'California (The Scar / Ash Wastes)',
-    summary: 'The San Andreas fault tore into a glowing dimensional chasm leaking raw mana and warped gravity. Demons, Blood Mages, and scavengers fight over reality shards.',
-    hazards: 'Outer God static, gravity anomalies, Ash-Fall.'
+    id: "california-scar",
+    name: "California (The Scar & Ash Wastes)",
+    geography: "The glowing San Andreas dimensional chasm, floating overpasses, and choking Ash-Fall.",
+    capital: "Aegis-Silicon Bunkers / Beverly Hills Velvet Estates",
+    academy: "The Horizon-Edge Institute",
+    summary:
+      "Warped by [The Unblinking Rift]. Contested by Director Julian Cross's corporate salvage-lords, Sovereign Carmilla's Velvet Syndicate, and the nomad Glass-Walkers."
+  },
+  {
+    id: "station-zero",
+    name: "Station Zero (Dead-Center Crossing)",
+    geography: "Flat limestone plateau on the old Colorado–Kansas border inside twelve brass survey stakes.",
+    capital: "The Switchboard & Dead-Letter Depot",
+    academy: "The Zero-Mile Academy",
+    summary:
+      "The continent's neutral switchboard built by #01 and Gideon Hale. Protected by the memory of the Ten-Second Silence; Mana Storms and Rift-Fog break apart at the five-mile perimeter."
   }
 ];
 
 export const FACTIONS = [
-  { id: 'frcc', name: 'FRCC ("The Grid")', type: 'Government Remnant', region: 'New York & Northeast (The Concrete Rift)', leader: 'Colonel Marcus Vance', ideology: 'Anti-magic martial law at Fort Battery; secretly captures casters to weaponize Dimensional Energy.', pacts: ['Secret Black-Market Accord with The Brass Rail.'] },
-  { id: 'wardens', name: 'DUR ("The Wardens")', type: 'Government Remnant', region: 'New York & Northeast (The Concrete Rift)', leader: 'Captain Elena Reyes', ideology: 'Ex-NYPD/FDNY engineers keeping Brooklyn water and power alive. Despise FRCC.', pacts: ['East River Truce with The Iron Boroughs.'] },
-  { id: 'iron_boroughs', name: 'The Iron Boroughs', type: 'Militia', region: 'New York & Northeast (The Concrete Rift)', leader: 'Council of Foremen', ideology: 'Armed locals and Dwarven mechanics holding Queens and the Bronx.', pacts: ['East River Truce with The Wardens.'] },
-  { id: 'brass_rail', name: 'The Brass Rail', type: 'Syndicate', region: 'New York & Northeast (The Concrete Rift)', leader: 'Rail-Boss Korr', ideology: 'Subway smugglers running Grand Central Black Market. Profit over politics.', pacts: ['Secret Black-Market Accord with FRCC.'] },
-  { id: 'aegis', name: 'The Aegis Compact', type: 'Organization', region: 'New York & Northeast (The Concrete Rift)', leader: 'High Paladin Seris', ideology: 'Isekai Knights and Bishops holding northern Central Park as a sanctuary.', pacts: ['Blood Feud with The Crimson Meridian.'] },
-  { id: 'choir', name: 'The Choir of the Open Sky', type: 'Cult', region: 'New York & Northeast (The Concrete Rift)', leader: 'Sister Maren', ideology: 'Zealots staging rooftop spectacles and sacrifices to attract Constellation blessings.', pacts: ['None.'] },
-  { id: 'crimson_meridian', name: 'The Crimson Meridian', type: 'Cult', region: 'New York & Northeast (The Concrete Rift)', leader: 'Lord Cassian', ideology: 'Vampires and Blood Mages in Harlem tunnels treating the Crack as an evolutionary purge.', pacts: ['Blood Feud with The Aegis Compact.'] },
-  { id: 'solari', name: 'The Solari Dominion', type: 'Spawned Kingdom', region: 'Arizona & New Mexico (Solari Dominion & Glass Wastes)', leader: 'Sun-Regent Aurelius', ideology: 'Expansionist sun-magic empire backed by Overgod Sol-Invictus.', pacts: ['Pressuring desert water-baronies to submit.'] },
-  { id: 'dead_letter', name: 'The Dead-Letter Office', type: 'Mysterious Agency', region: 'Continental (All Regions)', leader: 'Employee #01 (Unseen)', ideology: 'Two-person continental courier service keeping lines open between major powers.', pacts: ['Strict Neutrality.'] }
-];
-
-export const BESTIARY = [
-  { name: 'Ash-Hounds', type: 'Mutated Earth Wildlife', habitat: 'Ruined Interstates', note: 'Pack-hunting mutated strays with bone-plated skulls.' },
-  { name: 'Subway Stalkers', type: 'Mutated Earth Wildlife', habitat: 'NYC Tunnels', note: 'Blind, oversized subterranean predators that hunt purely by vibration.' },
-  { name: 'Glass-Vipers', type: 'Mutated Earth Wildlife', habitat: 'Sun-Glass Wastes', note: 'Obsidian-scaled desert serpents that ambush heat signatures.' },
-  { name: 'Iron-Crows', type: 'Mutated Earth Wildlife', habitat: 'Urban Ruins', note: 'Metallic-feathered scavengers that strip copper wiring and swarm lone travelers.' },
-  { name: 'Rift-Drakes', type: 'Rift Creature', habitat: 'Skyscrapers & Peaks', note: 'Territorial wyverns nesting on high-altitude ruins.' },
-  { name: 'Mana-Leeches', type: 'Rift Creature', habitat: 'Rift-Fog Zones', note: 'Floating parasites that drain batteries, vehicles, and casters dry.' },
-  { name: 'Timber-Golems', type: 'Rift Creature', habitat: 'Midwest Elderwood', note: 'Living siege-beasts guarding Elven court borders.' },
-  { name: 'Abyssal Leviathans', type: 'Rift Creature', habitat: 'Abyssal Bayou', note: 'Apex deep-water monsters ruling flooded Gulf Coast skyscrapers.' }
-];
-
-export const INITIAL_LOCATIONS = [
-  { name: 'Fort Battery (Lower Manhattan)', region: 'New York & Northeast (The Concrete Rift)', history: ['FRCC headquarters fortified with pre-Crack armor and anti-mana cages.'] },
-  { name: 'Grand Central Black Market', region: 'New York & Northeast (The Concrete Rift)', history: ['Subterranean neutral bazaar run by Rail-Boss Korr under Brass Rail rules.'] },
-  { name: 'Central Park North Sanctuary', region: 'New York & Northeast (The Concrete Rift)', history: ['Walled camp defended by The Aegis Compact against Crimson Meridian raids.'] },
-  { name: 'Helios Spire (Sonoran Desert)', region: 'Arizona & New Mexico (Solari Dominion & Glass Wastes)', history: ['Floating sandstone citadel of the Solari Dominion.'] }
-];
-
-export const INITIAL_BOARD_POSTS = [
-  { author: '[Sol-Invictus]', tier: 'Overgod', text: 'My Dominion already controls three hundred leagues of the western desert. Meanwhile the Gutter Court is still squabbling over wet New York subways. Pathetic.' },
-  { author: '[Saint of the Third Rail]', tier: 'Undergod', text: 'Easy to talk big from a floating sandstone porch, Sol. Send your gilded boys into Manhattan Rift-Fog and see how long they keep their boots.' },
-  { author: '[The Laughing Static]', tier: 'Chaos God', text: 'Relax, both of you. I just nudged a Mana Storm toward the Midwest border. Place your bets on whether the Elves blame the humans first.' }
-];
-
-export const INITIAL_NEWS = [
-  { day: 1, headline: 'FRCC Declares Midtown Quarantine', body: 'Colonel Marcus Vance ordered shoot-on-sight patrols along Canal Street after three Riftborn escaped Fort Battery.' },
-  { day: 1, headline: 'Solari Dominion Demands Water-Barony Tribute', body: 'Sun-Regent Aurelius dispatched Dragonewt envoys across the Sun-Glass Wastes demanding local desert towns swear fealty.' },
-  { day: 1, headline: 'Gravity Surge Reported Along California Scar', body: 'Caravans fleeing east report entire highway overpasses floating fifty feet off the ground amid heavy Ash-Fall.' }
-];
-
-export const INITIAL_BOUNTIES = [
-  { id: 'b-1', issuer: 'The Brass Rail', title: 'Clear Subway Stalker Nest (Line 4)', reward: '40 Brass Rail Chits + 2 Mana Cores', status: 'Open' },
-  { id: 'b-2', issuer: 'FRCC ("The Grid")', title: 'Capture Live Riftborn Anomaly', reward: 'Pre-Crack Rifle Crate + Safe Passage', status: 'Open' },
-  { id: 'b-3', issuer: 'The Dead-Letter Office', title: 'Sealed Parcel for Sun-Regent Aurelius (Helios Spire)', reward: 'Assigned to Employee #02', status: 'Active' }
+  {
+    id: "solari-dominion",
+    name: "The Solari Dominion (Houses Aurelia, Cinder-Vane, Dawn-Weaver)",
+    region: "The Solari Dominion (Southwest)",
+    leader: "Sun-Regent Aurelius",
+    patron: "[Sol-Invictus]",
+    history: [
+      "Dropped into the Sonoran Desert during the Great Crack; House Aurelia burned a century of Mana Cores to keep Helios Spire airborne.",
+      "House Cinder-Vane's scout legion retreated in panic from Station Zero during the Ten-Second Silence."
+    ],
+    opinions: {
+      "Gideon Hale": "Paranoid. Aurelius thinks #01 is a rival Overgod; House Dawn-Weaver pays his fees immediately and never crosses him.",
+      "Station Zero": "Publicly mocked as a squatter camp, secretly used by House Dawn-Weaver for black-market salvage."
+    }
+  },
+  {
+    id: "water-baronies",
+    name: "Southwest Water-Baronies (Aquifer Compact, Iron-Pipe, Red-Rock)",
+    region: "The Solari Dominion (Southwest)",
+    leader: "Director Marta Morales / Baron Jesse Mercer / Warden Mateo Begay",
+    patron: "None",
+    history: [
+      "Fortified deep aquifers, canals, and canyon springs within 72 hours of the Crack."
+    ],
+    opinions: {
+      "Gideon Hale": "Deeply trusted—delivers off-the-clock letters from Tribute-Students back to their families."
+    }
+  },
+  {
+    id: "dead-air-choir",
+    name: "The Dead-Air Choir",
+    region: "The Solari Dominion (Southwest)",
+    leader: "The Tuner",
+    patron: "[The Laughing Static]",
+    history: [
+      "Jams Solari communication crystals with pre-Crack radio static and ambushes Mana Core caravans."
+    ],
+    opinions: {
+      "Gideon Hale": "Strict rule never to ambush his routes; The Tuner once heard pure silence on his headset when Gideon walked past."
+    }
+  },
+  {
+    id: "frcc",
+    name: "FRCC (The Grid)",
+    region: "The Concrete Rift (NYC & Northeast)",
+    leader: "Colonel Marcus Vance",
+    patron: "None",
+    history: [
+      "Seized Fort Battery and DARPA black-site vaults within six hours of the Crack."
+    ],
+    opinions: {
+      "Gideon Hale": "Listed as an Unclassified Spatial Asset. Standing orders: observe, do not engage."
+    }
+  },
+  {
+    id: "dur-wardens",
+    name: "DUR (The Wardens) & The Iron Boroughs",
+    region: "The Concrete Rift (NYC & Northeast)",
+    leader: "Captain Elena Reyes / Liam Vance",
+    patron: "None",
+    history: [
+      "Held Brooklyn's water plants and forged the East River Truce to protect outer-borough civilians."
+    ],
+    opinions: {
+      "Gideon Hale": "Trusted courier for off-grid messages bypassing FRCC radio taps."
+    }
+  },
+  {
+    id: "brass-rail",
+    name: "The Brass Rail",
+    region: "The Concrete Rift (NYC & Northeast)",
+    leader: "Rail-Boss Korr",
+    patron: "[Saint of the Third Rail]",
+    history: [
+      "Welded steel gates across Grand Central's lower platforms to build NYC's neutral black-market hub."
+    ],
+    opinions: {
+      "Gideon Hale": "Walking safe-conduct pass; Korr pays him in clean water and tunnel maps."
+    }
+  },
+  {
+    id: "crimson-meridian",
+    name: "The Crimson Meridian",
+    region: "The Concrete Rift (NYC & Northeast)",
+    leader: "Lord Cassian",
+    patron: "[Arch-Devilgod Malakor]",
+    history: [
+      "Claimed the Harlem subway vaults; driven back from Station Zero during the Ten-Second Silence."
+    ],
+    opinions: {
+      "Gideon Hale": "Cassian wants to test the Primordial rumor; Malakor strictly forbade him from touching Gideon."
+    }
+  },
+  {
+    id: "sylvan-courts",
+    name: "The Sylvan Courts (Dawn & Umbral)",
+    region: "The Sylvan Courts (Midwest Elderwood)",
+    leader: "High Lord Thaelen / Matron Syllana",
+    patron: "[Nyxara, The Canopy Huntress]",
+    history: [
+      "Drove World-Seed roots into the Ogallala Aquifer, swallowing Kansas and Nebraska under the Elderwood."
+    ],
+    opinions: {
+      "Gideon Hale": "Thaelen backed down after his Druids felt the forest go dead silent around Gideon; Syllana pays him for untraceable mail."
+    }
+  },
+  {
+    id: "iron-confederacy",
+    name: "The Iron Confederacy",
+    region: "Texas & The Gulf Coast",
+    leader: "Marshal Wyatt Boone",
+    patron: "None (courted by [Ares-Null])",
+    history: [
+      "Converted Texas refineries and semi-trucks into Mana-Core-fueled armored war-rigs."
+    ],
+    opinions: {
+      "Gideon Hale": "Free fuel and a hot meal at every rig after he warned Wyatt of a Leviathan ambush."
+    }
+  },
+  {
+    id: "free-flotilla",
+    name: "The Free Flotilla (Rust-Armada & Buoy-Depots)",
+    region: "Texas & The Gulf Coast",
+    leader: "Grand Admiral Halsey Briggs / Big Mamma Celine",
+    patron: "None",
+    history: [
+      "Lashed Navy destroyers and civilian freighters together during the 200-foot Galveston surge."
+    ],
+    opinions: {
+      "Gideon Hale": "Permanent docking rights at every Buoy-Depot after he delivered Merfolk mine maps during a Category 4 storm."
+    }
+  },
+  {
+    id: "drowned-sovereignty",
+    name: "The Drowned Sovereignty",
+    region: "Texas & The Gulf Coast",
+    leader: "High Tide-Lord Vaelis",
+    patron: "[Thalassor, The Drowned Crown]",
+    history: [
+      "Submerged Houston and New Orleans; building an underwater Descent Anchor in the Ship Channel."
+    ],
+    opinions: {
+      "Gideon Hale": "Furious that Gideon folded straight into Vaelis's submerged throne room."
+    }
+  },
+  {
+    id: "deep-hold-clans",
+    name: "The Deep-Hold Clans & Hollow Legion",
+    region: "The Rockies & Pacific Northwest",
+    leader: "High Thane Brokk Iron-Brow / Commander Vaelen-09",
+    patron: "[Kael-Vorn, The Iron Anvil]",
+    history: [
+      "Materialized inside the expanded Rockies and sealed the mountain gates."
+    ],
+    opinions: {
+      "Gideon Hale": "Deeply respected; Brokk's runes went dead cold when Gideon stepped past his blast doors."
+    }
+  },
+  {
+    id: "silicon-consortium",
+    name: "Aegis-Silicon Consortium",
+    region: "California (The Scar & Ash Wastes)",
+    leader: "Director Julian Cross",
+    patron: "None",
+    history: [
+      "Strip-mines Reality Shards from the San Andreas Scar using gravity-harness exosuits."
+    ],
+    opinions: {
+      "Gideon Hale": "Tried to trap Gideon in a gravity vault once; Gideon walked out and killed Cross's drone grid with one tap."
+    }
+  },
+  {
+    id: "velvet-syndicate",
+    name: "The Velvet Syndicate",
+    region: "California (The Scar & Ash Wastes)",
+    leader: "Sovereign Carmilla Vance",
+    patron: "[Vespera, The Crimson Ledger]",
+    history: [
+      "Flooded ruined Los Angeles with blood-contracts to beat Malakor's descent."
+    ],
+    opinions: {
+      "Gideon Hale": "Terrified of the Primordial rumor; treats Gideon like royalty and keeps Blood Mages away from him."
+    }
+  },
+  {
+    id: "neutral-council",
+    name: "Station Zero & The Neutral Council",
+    region: "Station Zero (Dead-Center Crossing)",
+    leader: "General Evelyn Vance-Cole / Chancellor Marek",
+    patron: "Employee #01 (Unaligned)",
+    history: [
+      "Founded when Gideon drove twelve brass survey stakes into the Colorado–Kansas limestone plateau.",
+      "Survived a joint Solari and Crimson Meridian raid via the Ten-Second Silence."
+    ],
+    opinions: {
+      "Gideon Hale": "Zero tab everywhere in town, total respect, and zero tolerance for anyone harassing him."
+    }
+  }
 ];
 
 export const NOTABLE_NPCS = [
   {
-    id: 'npc-gideon-hale',
-    name: 'Gideon Hale',
-    race: 'Human (Rift-Touched)',
-    raceRule: 'Spatial Fold: Bends space to step cleanly across rooms, rooftops, or stretched continental distances.',
-    className: 'Spatial Courier (Unclassified)',
-    classDesc: 'Master of all combat theories from martial arts to tactical warfare. Zero wasted motion.',
-    background: 'Employee #02 of The Dead-Letter Office. Cold, clinical, and calculating, yet quietly compassionate—protects bystanders and delivers personal last-words letters off the clock. On good, respectful terms with you (his Constellation); neither of you worries about his unseen boss.',
-    traits: ['Cold & Calculating', 'Quietly Compassionate', 'Trusted by Constellation'],
-    region: 'New York & Northeast (The Concrete Rift)',
-    location: 'Grand Central Black Market',
-    languages: ['Auto-Translate (Universal Tongue - All Languages)'],
-    inventory: ['Indestructible Canvas Satchel', 'Brass Person-Compass', 'Dead-Letter Delivery Ledger', 'Tactical Combat Knife', 'Clean Water Flasks'],
-    spells: ['Auto-Translate (Universal Tongue)', 'Lie-Detection', 'Spatial Fold (Point-to-Point Teleport)', 'Tactical & Martial Mastery'],
-    injuries: [],
-    relationships: ['Constellation (Good Terms / Mutual Respect)', 'Employee #01 (Unseen Boss)', 'Rail-Boss Korr (Frequent Recipient)'],
-    faction: 'The Dead-Letter Office',
-    mentorId: null,
-    apprenticeIds: [],
-    legacySummary: '',
-    status: 'Alive',
-    lastActiveClock: 8,
-    logs: [{ role: 'system', text: 'Channel synced with Gideon Hale. Mutual respect established. A fresh delivery order just appeared in ink inside his ledger.' }]
+    id: "gideon-hale",
+    name: "Gideon Hale",
+    title: "Employee #02 — The Postman",
+    species: "Human (Anomaly)",
+    age: 34,
+    faction: "Station Zero / Employee #01",
+    region: "Station Zero (Dead-Center Crossing)",
+    location: "The Dead-Letter Depot (Roaming)",
+    abilities: [
+      "Zero-Bleed Spatial Fold (ignores anti-magic wards, redirects momentum)",
+      "Tactical & Martial Omniscience",
+      "Universal Tongue (all 6 languages)",
+      "Absolute Lie-Detection (Signal Read)",
+      "The Dead-Letter Satchel"
+    ],
+    personality:
+      "Cold, clinical, and quietly compassionate. No ego, no trash talk. Always knocks twice before entering, keeps an unofficial notebook for civilian letters, never takes free tabs, and nods toward an empty corner when he senses you watching.",
+    history: [
+      "Former deep-cover military tactician and black-ops logistics specialist.",
+      "Woke up on Day 0 with the canvas satchel, brass compass, and #01's note: 'Keep the lines open.'",
+      "Drove the twelve brass stakes that created Station Zero and survived the Week 2 raid via your Ten-Second Silence."
+    ],
+    opinions: {
+      "[The Quiet Before the First Word]": "Knows the Primordial gap is absolute; respects you for not abusing it.",
+      "Employee #01": "Follows the typed notes without question."
+    }
   },
   {
-    id: 'npc-marcus-vance',
-    name: 'Colonel Marcus Vance',
-    race: 'Human',
-    raceRule: 'Adapts rapidly to ruined urban environments and unfamiliar magic.',
-    className: 'Bounty Hunter',
-    classDesc: 'Tracks and eliminates targets with mana-infused gear and firearms.',
-    background: 'Cold commander of FRCC at Fort Battery. Treats magic as a pathogen to be contained or weaponized.',
-    traits: ['Authoritarian', 'Anti-Magic'],
-    region: 'New York & Northeast (The Concrete Rift)',
-    location: 'Fort Battery (Lower Manhattan)',
-    languages: ['English'],
-    inventory: ['FRCC Command Sidearm', 'Encrypted Radio', 'Mana-Dampening Cuffs'],
-    spells: ['Tactical Command'],
-    injuries: [],
-    relationships: ['Rail-Boss Korr (Secret Black-Market Accord)'],
-    faction: 'FRCC ("The Grid")',
-    mentorId: null,
-    apprenticeIds: [],
-    legacySummary: '',
-    status: 'Alive',
-    lastActiveClock: 8,
-    logs: [{ role: 'system', text: 'FRCC Commander stationed at Fort Battery.' }]
+    id: "sun-regent-aurelius",
+    name: "Sun-Regent Aurelius",
+    title: "Ruler of House Aurelia & Solari Dominion",
+    species: "High Elf",
+    age: 140,
+    faction: "The Solari Dominion",
+    region: "The Solari Dominion (Southwest)",
+    location: "Helios Spire",
+    childIds: ["princess-solenne"],
+    abilities: ["Solar Decree", "Imperial Ward-Craft", "Helios Lance"],
+    personality: "Cold, regal, fanatically loyal to Sol-Invictus.",
+    history: [
+      "Sacrificed half his personal guard as living conduits during the Great Crack to keep Helios Spire airborne."
+    ],
+    opinions: {
+      "Gideon Hale": "Convinced #01 is a rival Overgod spying on the Solar Anchor."
+    }
   },
   {
-    id: 'npc-railboss-korr',
-    name: 'Rail-Boss Korr',
-    race: 'Dwarf',
-    raceRule: 'Natural affinity for machines, tools, and salvaging modern hardware.',
-    className: 'Blacksmith',
-    classDesc: 'Refines and repairs steel weapons and armor.',
-    background: 'One-eyed broker running Grand Central Black Market. Knows every subway tunnel and who is paying what.',
-    traits: ['Greedy', 'Information Broker'],
-    region: 'New York & Northeast (The Concrete Rift)',
-    location: 'Grand Central Black Market',
-    languages: ['Korrish', 'Rift-Pidgin', 'English'],
-    inventory: ['Heavy Wrench-Hammer', 'Pouch of Brass Rail Chits', 'Subway Master Keys'],
-    spells: ['Appraise Salvage'],
-    injuries: ['Missing Left Eye'],
-    relationships: ['Colonel Marcus Vance (Secret Accord)', 'Gideon Hale (Respects the Postman)'],
-    faction: 'The Brass Rail',
-    mentorId: null,
-    apprenticeIds: [],
-    legacySummary: '',
-    status: 'Alive',
-    lastActiveClock: 8,
-    logs: [{ role: 'system', text: 'Broker overseeing Grand Central Black Market.' }]
+    id: "princess-solenne",
+    name: "Princess Solenne",
+    title: "Demigod Heir / Crucible of Dawn Student",
+    species: "Demigod",
+    age: 19,
+    faction: "The Solari Dominion",
+    region: "The Solari Dominion (Southwest)",
+    location: "The Crucible of Dawn (Helios Spire)",
+    parentId: "sun-regent-aurelius",
+    abilities: ["Helios Lance", "Sun-Forged Aegis", "Aerial Dash"],
+    personality: "Lethal in combat, privately disgusted by the empire's slavery of desert towns; quietly protects Tribute-Students.",
+    history: [
+      "Top of her class at the Crucible of Dawn; secretly spars with Captain Freya."
+    ],
+    opinions: {
+      "Captain Freya": "Only person in the Spire she actually trusts."
+    }
   },
   {
-    id: 'npc-lord-cassian',
-    name: 'Lord Cassian',
-    race: 'Vampire',
-    raceRule: 'Dominates in darkness and night hunts; severely weakened by sunlight.',
-    className: 'Blood Mage',
-    classDesc: 'Casts forbidden magic fueled by their own and enemies\' blood.',
-    background: 'Aristocratic predator treating ruined Manhattan like a private hunting preserve. Backed by a rival Devilgod.',
-    traits: ['Aristocratic', 'Rival Constellation Sponsored'],
-    region: 'New York & Northeast (The Concrete Rift)',
-    location: 'Harlem Subway Vaults',
-    languages: ['High Aethel', 'English'],
-    inventory: ['Crimson Rapier', 'Signet Ring'],
-    spells: ['Blood Lash', 'Shadow Step'],
-    injuries: [],
-    relationships: ['The Aegis Compact (Blood Feud)'],
-    faction: 'The Crimson Meridian',
-    mentorId: null,
-    apprenticeIds: [],
-    legacySummary: '',
-    status: 'Alive',
-    lastActiveClock: 8,
-    logs: [{ role: 'system', text: 'Vampire Lord commanding The Crimson Meridian.' }]
+    id: "headmaster-theron",
+    name: "Headmaster Theron",
+    title: "Principal of The Crucible of Dawn",
+    species: "Human (Isekai)",
+    age: 68,
+    faction: "The Solari Dominion",
+    region: "The Solari Dominion (Southwest)",
+    location: "The Crucible of Dawn",
+    abilities: ["Arch-Magus Wardcraft", "Runic Iron Prosthetic", "Spatial Containment"],
+    personality: "Ruthless pragmatist who cares about talent, not bloodline.",
+    history: [
+      "Lost his left hand holding a containment barrier around 300 students during the Great Crack.",
+      "Secretly smuggled Tomas Cruz to Zero-Mile Academy."
+    ],
+    opinions: {
+      "Gideon Hale": "Uses Gideon to trade uncensored letters with Old Man Harlan."
+    }
+  },
+  {
+    id: "colonel-marcus-vance",
+    name: "Colonel Marcus Vance",
+    title: "Commander of FRCC (The Grid)",
+    species: "Human",
+    age: 51,
+    faction: "FRCC (The Grid)",
+    region: "The Concrete Rift (NYC & Northeast)",
+    location: "Fort Battery",
+    childIds: ["liam-vance"],
+    abilities: ["Null-Field Breacher Exo-Rig", "Tactical Command", "Heavy Sidearm Mastery"],
+    personality: "Cold, clinical, believes humanity is one bad week from extinction.",
+    history: [
+      "Locked down Fort Battery and DARPA vaults within six hours of the Crack."
+    ],
+    opinions: {
+      "Liam Vance": "Estranged son; maintains a capture-alive order to keep him out of the meat-grinder.",
+      "Gideon Hale": "Observe, do not engage."
+    }
+  },
+  {
+    id: "liam-vance",
+    name: "Liam Vance",
+    title: "Raid Leader — The Iron Boroughs",
+    species: "Human",
+    age: 22,
+    faction: "DUR (The Wardens) & The Iron Boroughs",
+    region: "The Concrete Rift (NYC & Northeast)",
+    location: "The Bronx",
+    parentId: "colonel-marcus-vance",
+    abilities: ["Ghost-Step", "Saboteur's Eye", "Carbine & Explosive Rigging"],
+    personality: "Angry, reckless, fiercely loyal to the mechanics who took him in.",
+    history: [
+      "Defected from FRCC after refusing to execute civilian casters."
+    ],
+    opinions: {
+      "Colonel Marcus Vance": "Refuses to let his father's name define him."
+    }
+  },
+  {
+    id: "captain-elena-reyes",
+    name: "Captain Elena Reyes",
+    title: "Leader of DUR (The Wardens)",
+    species: "Human",
+    age: 43,
+    faction: "DUR (The Wardens) & The Iron Boroughs",
+    region: "The Concrete Rift (NYC & Northeast)",
+    location: "Brooklyn Filtration Sector",
+    childIds: ["maya-reyes"],
+    abilities: ["Ironclad Bulwark", "Crisis Triage", "Riot-Shotgun Proficiency"],
+    personality: "Exhausted, blunt, fiercely protective of Brooklyn civilians.",
+    history: [
+      "Held Brooklyn's water plants and sent her daughter Maya to Zero-Mile Academy when FRCC got too close."
+    ],
+    opinions: {
+      "Colonel Marcus Vance": "Despises his willingness to abandon outer boroughs."
+    }
+  },
+  {
+    id: "maya-reyes",
+    name: "Maya Reyes",
+    title: "Exchange Student — Zero-Mile Academy",
+    species: "Human",
+    age: 14,
+    faction: "Station Zero & The Neutral Council",
+    region: "Station Zero (Dead-Center Crossing)",
+    location: "Zero-Mile Academy",
+    parentId: "captain-elena-reyes",
+    abilities: ["Storm-Sense (feels Mana Storms hours ahead)", "Static Spark"],
+    personality: "Quiet, hyper-observant, hates being hidden away while her mom fights in Brooklyn.",
+    history: [
+      "Attended NYC's Bastion Institute under a fake name before transferring to Zero-Mile."
+    ],
+    opinions: {
+      "Gideon Hale": "Respects him for bringing letters straight from her mom."
+    }
+  },
+  {
+    id: "rail-boss-korr",
+    name: "Rail-Boss Korr",
+    title: "Boss of The Brass Rail",
+    species: "Dwarf",
+    age: 78,
+    faction: "The Brass Rail",
+    region: "The Concrete Rift (NYC & Northeast)",
+    location: "Grand Central Black Market",
+    childIds: ["bram-tilda"],
+    abilities: ["Appraise Salvage", "Tunnel-Sense", "Heavy Wrench-Hammer Combat"],
+    personality: "Loud, cynical, transactional, missing his left eye.",
+    history: [
+      "Adopted the twins Bram & Tilda after finding them scavenging dead FRCC patrols."
+    ],
+    opinions: {
+      "Gideon Hale": "Never haggles, never lies—permanent safe conduct."
+    }
+  },
+  {
+    id: "lord-cassian",
+    name: "Lord Cassian",
+    title: "Leader of The Crimson Meridian",
+    species: "Vampire",
+    age: 240,
+    faction: "The Crimson Meridian",
+    region: "The Concrete Rift (NYC & Northeast)",
+    location: "Harlem Subway Vaults",
+    abilities: ["Crimson Lash", "Shadow-Step", "Blood-Scry", "Night-Lord"],
+    personality: "Vain, cruel, theatrical predator backed by Malakor.",
+    history: [
+      "Bound to Arch-Devilgod Malakor as his primary vessel-candidate."
+    ],
+    opinions: {
+      "Gideon Hale": "Furious that Gideon slipped his traps; forbidden by Malakor from testing the Primordial rumor."
+    }
+  },
+  {
+    id: "high-lord-thaelen",
+    name: "High Lord Thaelen",
+    title: "Ruler of the Dawn Court",
+    species: "High Elf",
+    age: 310,
+    faction: "The Sylvan Courts (Dawn & Umbral)",
+    region: "The Sylvan Courts (Midwest Elderwood)",
+    location: "Dawn Canopy",
+    abilities: ["Solar-Bough Lance", "Canopy Command", "High Aethel Wards"],
+    personality: "Cold, arrogant, obsessed with purity.",
+    history: [
+      "Drove World-Seed roots into the Ogallala Aquifer to save his trees."
+    ],
+    opinions: {
+      "Gideon Hale": "Backed down after his Druids felt the forest go dead silent around him."
+    }
+  },
+  {
+    id: "marshal-wyatt-boone",
+    name: "Marshal Wyatt Boone",
+    title: "Head of the Red-Derrick Guild",
+    species: "Human",
+    age: 54,
+    faction: "The Iron Confederacy",
+    region: "Texas & The Gulf Coast",
+    location: "San Antonio / Highway 90",
+    abilities: ["Ignition-Shot", "Rig-Master", "Iron Grit"],
+    personality: "Loud, blunt, allergic to bureaucracy and divine whispers.",
+    history: [
+      "Refined mutant Mana Cores into high-octane war-rig fuel."
+    ],
+    opinions: {
+      "[Ares-Null, The Ash-Forged]": "Treats his divine whispers like a bad migraine.",
+      "Gideon Hale": "Free fuel and a hot meal anytime."
+    }
+  },
+  {
+    id: "admiral-halsey-briggs",
+    name: "Grand Admiral Halsey Briggs",
+    title: "Commander of the Free Flotilla",
+    species: "Human",
+    age: 59,
+    faction: "The Free Flotilla (Rust-Armada & Buoy-Depots)",
+    region: "Texas & The Gulf Coast",
+    location: "Flagship USS Resolute",
+    childIds: ["kora-briggs"],
+    abilities: ["Broadside Command", "Iron Hull", "Naval Officer's Sidearm"],
+    personality: "Stern, methodical wartime naval commander.",
+    history: [
+      "Lashed Navy destroyers and civilian boats together during the Galveston tidal surge."
+    ],
+    opinions: {
+      "Gideon Hale": "Permanent docking rights at every Buoy-Depot."
+    }
+  },
+  {
+    id: "high-tide-lord-vaelis",
+    name: "High Tide-Lord Vaelis",
+    title: "Sovereign of the Drowned Court",
+    species: "Merfolk",
+    age: 180,
+    faction: "The Drowned Sovereignty",
+    region: "Texas & The Gulf Coast",
+    location: "Flooded Houston Ship Channel",
+    abilities: ["Crushing Current", "Abyssal Pressure", "Tide-Call"],
+    personality: "Cold, imperial, building Thalassor's Descent Anchor.",
+    history: [
+      "Claimed the flooded Gulf skyscrapers after the coastal Rift opened."
+    ],
+    opinions: {
+      "Gideon Hale": "Furious that Gideon stepped into his submerged throne room unannounced."
+    }
+  },
+  {
+    id: "high-thane-brokk",
+    name: "High Thane Brokk Iron-Brow",
+    title: "Sovereign of the Deep-Hold Clans",
+    species: "Dwarf",
+    age: 165,
+    faction: "The Deep-Hold Clans & Hollow Legion",
+    region: "The Rockies & Pacific Northwest",
+    location: "Deep-Hold Main Gate",
+    abilities: ["Anvil-Breaker", "Earth-Sense", "Master-Smith"],
+    personality: "Stubborn, proud, brutally practical.",
+    history: [
+      "Sealed the mountain gates and forged the continent's finest mana-steel."
+    ],
+    opinions: {
+      "Gideon Hale": "Believes the Primordial rumor because his runes went dead cold when Gideon walked in."
+    }
+  },
+  {
+    id: "director-julian-cross",
+    name: "Director Julian Cross",
+    title: "Head of Aegis-Silicon Consortium",
+    species: "Human",
+    age: 46,
+    faction: "Aegis-Silicon Consortium",
+    region: "California (The Scar & Ash Wastes)",
+    location: "Bay Area Vaults",
+    childIds: ["leo-cross"],
+    abilities: ["Gravity-Harness Rig", "Drone-Swarm Link", "Cold Calculus"],
+    personality: "Smooth, corporate, utterly amoral.",
+    history: [
+      "Strip-mines Reality Shards from the San Andreas Scar."
+    ],
+    opinions: {
+      "Gideon Hale": "Pays delivery fees on time after Gideon effortlessly disabled his drone grid."
+    }
+  },
+  {
+    id: "chancellor-marek",
+    name: "Chancellor Marek",
+    title: "Principal of Zero-Mile Academy",
+    species: "Transcendent-Touched Human",
+    age: 55,
+    faction: "Station Zero & The Neutral Council",
+    region: "Station Zero (Dead-Center Crossing)",
+    location: "Zero-Mile Academy",
+    abilities: ["Equalizer Field (dampens noble/divine buffs)", "Tactical Read", "Staff-Mastery"],
+    personality: "Quiet, scarred, impossible to bribe.",
+    history: [
+      "Saved from a Devilgod's soul-lien by an unmarked brass coin from Employee #01."
+    ],
+    opinions: {
+      "Gideon Hale": "Always clears the sparring yard when Gideon drops in to guest lecture."
+    }
+  },
+  {
+    id: "general-evelyn-vance-cole",
+    name: "General Evelyn Vance-Cole",
+    title: "Security & Logistics Chief — Station Zero",
+    species: "Human",
+    age: 61,
+    faction: "Station Zero & The Neutral Council",
+    region: "Station Zero (Dead-Center Crossing)",
+    location: "The Switchboard",
+    abilities: ["Supply-Line Sight", "Command Aura"],
+    personality: "Blunt retired logistics general with zero tolerance for faction ego.",
+    history: [
+      "Gideon pulled her stranded convoy of 200 civilians out of a Rift-Fog dead zone in Week 1."
+    ],
+    opinions: {
+      "Employee #01": "Executes every typed note signed —01 without debate."
+    }
+  }
+];
+
+export const STARTER_GLOBAL_NEWS = [
+  {
+    id: "news-1",
+    headline: "SOLARI ANCHOR NEARS 50% — DESERT WATER-BARONIES BRACE",
+    region: "The Solari Dominion (Southwest)",
+    body: "Helios Spire's upper ring has been glowing white-gold since dawn. Aquifer Compact scouts report House Cinder-Vane patrols doubling along the Sun-Glass border.",
+    time: "Day 14 · 08:00"
+  },
+  {
+    id: "news-2",
+    headline: "FLOTILLA SKIMMERS CLASH WITH MERFOLK NEAR HOUSTON CHANNEL",
+    region: "Texas & The Gulf Coast",
+    body: "Captain Mara Lin's fast-attack hydrofoils dropped rune-wired depth charges on a Drowned Sovereignty salvage barge. Big Mamma Celine has raised Leviathan alerts at the Ring of Cans.",
+    time: "Day 14 · 10:00"
+  },
+  {
+    id: "news-3",
+    headline: "STATION ZERO PREPARES FOR DAY 20 ASH-MARKET JAMBOREE",
+    region: "Station Zero (Dead-Center Crossing)",
+    body: "General Vance-Cole confirms Texas fuel rigs and Rockies mana-steel haulers are already queuing outside the Brass Ring. Zero-Mile Academy's Crucible Gauntlet follows on Day 25.",
+    time: "Day 14 · 12:00"
+  }
+];
+
+export const STARTER_BOUNTIES = [
+  {
+    id: "b-1",
+    target: "Captain Silas Vance (Broken-Keel Brotherhood)",
+    issuer: "Iron Confederacy & Free Flotilla",
+    reward: "400 Refined Mana Cores / 200 Gallons High-Octane Fuel",
+    status: "Active"
+  },
+  {
+    id: "b-2",
+    target: "The Spore-Mother (Blight-Root Circle)",
+    issuer: "Root-Warden Conservatory",
+    reward: "Permanent Canopy Toll-Exemption + 250 Mana-Amber",
+    status: "Active"
+  },
+  {
+    id: "b-3",
+    target: "The Angle-Prophet (Prism-Witnesses)",
+    issuer: "Horizon-Edge Institute",
+    reward: "3 Stabilized Reality Shards",
+    status: "Active"
+  }
+];
+
+export const STARTER_RANKINGS = [
+  {
+    rank: 0,
+    name: "Gideon Hale (#02)",
+    tier: "UNRANKED / ANOMALY",
+    region: "Station Zero (Roaming)",
+    powerNote: "Ceiling unmeasurable. Bypassed Fort Battery, Helios Spire, and Deep-Hold wards without mana-bleed.",
+    trend: "—"
+  },
+  {
+    rank: 1,
+    name: "Sun-Regent Aurelius",
+    tier: "S+ (Imperial Arch-Mage)",
+    region: "The Solari Dominion",
+    powerNote: "Sustained Helios Spire's levitation crystal single-handedly during the Crack.",
+    trend: "—"
+  },
+  {
+    rank: 2,
+    name: "High Tide-Lord Vaelis",
+    tier: "S+ (Abyssal Sovereign)",
+    region: "Gulf Coast",
+    powerNote: "Commands crushing pressure domes and Merfolk trench legions.",
+    trend: "↑1"
+  },
+  {
+    rank: 3,
+    name: "High Lord Thaelen",
+    tier: "S (Canopy Arch-Lord)",
+    region: "Midwest Elderwood",
+    powerNote: "Controls World-Seed canopy architecture across two states.",
+    trend: "↓1"
+  },
+  {
+    rank: 4,
+    name: "High Thane Brokk Iron-Brow",
+    tier: "S (Runic Sovereign)",
+    region: "Rockies Deep-Hold",
+    powerNote: "Geothermal warhammer master backed by Kael-Vorn.",
+    trend: "—"
+  },
+  {
+    rank: 5,
+    name: "Lord Cassian",
+    tier: "S- (Crimson Vessel)",
+    region: "NYC (Concrete Rift)",
+    powerNote: "Apex Vampire backed by Arch-Devilgod Malakor.",
+    trend: "—"
+  },
+  {
+    rank: 6,
+    name: "High Paladin Seris",
+    tier: "A+ (Valkyrie Commander)",
+    region: "NYC (Central Park North)",
+    powerNote: "Radiant Cleave specialist holding the line against Crimson Meridian.",
+    trend: "—"
+  },
+  {
+    rank: 7,
+    name: "Marshal Wyatt Boone",
+    tier: "A+ (Apex Hunter)",
+    region: "Texas (Iron Confederacy)",
+    powerNote: "Solo-killed an armored Bayou drake; courted by Ares-Null.",
+    trend: "↑1"
+  },
+  {
+    rank: 8,
+    name: "Director Julian Cross",
+    tier: "A+ (Tech-Lord)",
+    region: "California (The Scar)",
+    powerNote: "Reality-Shard gravity exosuit and neural drone swarm.",
+    trend: "↓1"
+  },
+  {
+    rank: 9,
+    name: "Princess Solenne",
+    tier: "A (Demigod Prodigy)",
+    region: "The Solari Dominion",
+    powerNote: "Fastest-rising combatant at the Crucible of Dawn.",
+    trend: "↑2"
+  }
+];
+
+export const STARTER_MORTAL_BOARD = [
+  {
+    id: "mb-1",
+    author: "RigRat_90 (Texas)",
+    tag: "Rankings",
+    text: "Why is the Postman still listed as #0 UNRANKED? Saw him step onto Wyatt's war-rig at 60 mph and step right back off. Put him at #1 already.",
+    time: "Day 14 · 09:15"
+  },
+  {
+    id: "mb-2",
+    author: "TunnelRunner_BK (NYC)",
+    tag: "Rumor",
+    text: "Don't ask questions about #02. Word from Grand Central is Malakor's own vampires cross the street when he walks by. Something old is watching that guy.",
+    time: "Day 14 · 09:42"
+  },
+  {
+    id: "mb-3",
+    author: "Crucible_Tribute (Southwest)",
+    tag: "Academy",
+    text: "Anyone heading to Station Zero for the Day 25 Crucible Gauntlet? Word is Chancellor Marek's Equalizer Field strips noble buffs—can't wait to watch House Cinder-Vane kids eat dirt.",
+    time: "Day 14 · 10:20"
+  },
+  {
+    id: "mb-4",
+    author: "Skimmer_Kora (Flotilla)",
+    tag: "Trade",
+    text: "Ring of Cans is paying double for waterproof mana-sealant before the Day 35 Regatta. Watch the south channel, Merfolk divers are thick today.",
+    time: "Day 14 · 11:05"
   }
 ];
 
 export function upgradeWorldWithLore(world) {
-  if (!world) return null;
-  const existingNames = new Set((world.characters || []).map((c) => c.name.toLowerCase()));
-  const mergedChars = (world.characters || []).map((c) => ({
-    region: c.region || REGIONS[0].name,
-    languages: c.languages || ['English', 'Rift-Pidgin'],
-    faction: c.faction || 'Independent',
-    mentorId: c.mentorId || null,
-    apprenticeIds: c.apprenticeIds || [],
-    legacySummary: c.legacySummary || '',
-    sanctuaryLogs: c.sanctuaryLogs || [],
-    ...c
-  }));
-
-  NOTABLE_NPCS.forEach((npc) => {
-    if (!existingNames.has(npc.name.toLowerCase())) {
-      mergedChars.push({ ...npc, sanctuaryLogs: [], lastActiveClock: world.clock || 8 });
-    }
-  });
-
+  const safe = world || {};
   return {
-    ...world,
-    factions: world.factions?.length ? world.factions : FACTIONS,
-    regions: world.regions?.length ? world.regions : REGIONS,
-    locations: world.locations?.length ? world.locations : INITIAL_LOCATIONS,
-    chronicle: world.chronicle?.length ? world.chronicle : [...WORLD_HISTORY],
-    boardPosts: world.boardPosts?.length ? world.boardPosts : INITIAL_BOARD_POSTS,
-    newsFeed: world.newsFeed?.length ? world.newsFeed : INITIAL_NEWS,
-    bounties: world.bounties?.length ? world.bounties : INITIAL_BOUNTIES,
-    characters: mergedChars
+    ...safe,
+    day: safe.day || 14,
+    hour: typeof safe.hour === "number" ? safe.hour : 13,
+    lastNewsHour: typeof safe.lastNewsHour === "number" ? safe.lastNewsHour : 12,
+    lastRankingHour: typeof safe.lastRankingHour === "number" ? safe.lastRankingHour : 12,
+    originMyth: safe.originMyth || ORIGIN_MYTH,
+    realms: safe.realms?.length ? safe.realms : REALMS,
+    gods: safe.gods?.length >= GOD_PROFILES.length ? safe.gods : GOD_PROFILES,
+    cosmicLaws: safe.cosmicLaws?.length ? safe.cosmicLaws : COSMIC_LAWS,
+    kingdomLaws: safe.kingdomLaws?.length ? safe.kingdomLaws : KINGDOM_LAWS,
+    magicSchools: safe.magicSchools?.length ? safe.magicSchools : MAGIC_SCHOOLS,
+    bestiary: safe.bestiary?.length ? safe.bestiary : BESTIARY,
+    disasterPresets: safe.disasterPresets?.length ? safe.disasterPresets : DISASTER_PRESETS,
+    calendar: safe.calendar?.length ? safe.calendar : CONTINENTAL_CALENDAR,
+    languages: safe.languages?.length ? safe.languages : LANGUAGES,
+    regions: safe.regions?.length ? safe.regions : REGIONS,
+    factions: safe.factions?.length >= FACTIONS.length ? safe.factions : FACTIONS,
+    npcs: safe.npcs?.length >= NOTABLE_NPCS.length ? safe.npcs : NOTABLE_NPCS,
+    activeHazards: safe.activeHazards || [],
+    boardPosts: safe.boardPosts?.length ? safe.boardPosts : STARTER_BOARD_POSTS,
+    godDms: safe.godDms && Object.keys(safe.godDms).length ? safe.godDms : STARTER_GOD_DMS,
+    globalNews: safe.globalNews?.length ? safe.globalNews : STARTER_GLOBAL_NEWS,
+    bounties: safe.bounties?.length ? safe.bounties : STARTER_BOUNTIES,
+    rankings: safe.rankings?.length ? safe.rankings : STARTER_RANKINGS,
+    mortalBoard: safe.mortalBoard?.length ? safe.mortalBoard : STARTER_MORTAL_BOARD,
+    chronicle: safe.chronicle || [
+      "Day 14: Station Zero prepares for the Day 20 Ash-Market Jamboree while Sol-Invictus's Solar Anchor nears 50%."
+    ]
   };
 }

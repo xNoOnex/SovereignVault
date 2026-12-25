@@ -1,245 +1,434 @@
-import { PLAYER_IDENTITY, DIVINE_FACTIONS, BESTIARY } from '../data/worldLore.js';
+const OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions";
+const BLOCKED_PROVIDERS = ["OpenAI", "Anthropic", "Google", "Azure", "Bedrock"];
 
-export const DEFAULT_MODELS = [
-  { id: 'deepseek/deepseek-v4.1-flash-1214', label: 'DeepSeek V4.1 Flash 1214 (Unrestricted Default)' },
-  { id: 'nousresearch/hermes-4-70b', label: 'Nous Hermes 4 70B (Uncensored RP)' },
-  { id: 'cognitivecomputations/dolphin-mistral-24b-venice-edition', label: 'Dolphin Mistral 24B Venice (Uncensored)' },
-  { id: 'z-ai/glm-5.3-flash', label: 'GLM 5.3 Flash (Fast Narrative)' }
-];
-
-const IGNORED_PROVIDERS = ['azure', 'openai', 'anthropic', 'google-vertex', 'amazon-bedrock'];
-
-export async function testOpenRouterKey(apiKey) {
-  if (!apiKey || !apiKey.trim()) return { ok: false, status: 'No API Key' };
+function safeParseJson(raw) {
+  if (!raw || typeof raw !== "string") return null;
+  const cleaned = raw
+    .replace(/^```json\s*/i, "")
+    .replace(/^```\s*/i, "")
+    .replace(/\s*```$/i, "")
+    .trim();
   try {
-    const res = await fetch('https://openrouter.ai/api/v1/auth/key', {
-      method: 'GET',
-      headers: { Authorization: `Bearer ${apiKey.trim()}` }
-    });
-    if (!res.ok) return { ok: false, status: `Invalid Key (${res.status})` };
-    const data = await res.json();
-    return { ok: true, status: `Connected (${data?.data?.label || 'Active'})` };
+    return JSON.parse(cleaned);
   } catch {
-    return { ok: false, status: 'Network Error' };
+    const start = cleaned.indexOf("{");
+    const end = cleaned.lastIndexOf("}");
+    if (start !== -1 && end > start) {
+      try { return JSON.parse(cleaned.slice(start, end + 1)); } catch {}
+    }
+    const arrStart = cleaned.indexOf("[");
+    const arrEnd = cleaned.lastIndexOf("]");
+    if (arrStart !== -1 && arrEnd > arrStart) {
+      try { return JSON.parse(cleaned.slice(arrStart, arrEnd + 1)); } catch {}
+    }
+    return null;
   }
 }
 
-function buildStateBlock(world, char) {
-  const regionObj = (world.regions || []).find((r) => r.name === char.region) || world.regions?.[0];
-  const locObj = (world.locations || []).find((l) => l.name.toLowerCase() === (char.location || '').toLowerCase());
-  const regionalFactions = (world.factions || []).filter(
-    (f) => f.region === char.region || f.region === 'Continental (All Regions)' || f.name === char.faction
-  );
+export async function callOpenRouter({
+  apiKey,
+  model,
+  messages,
+  temperature = 0.85,
+  maxTokens = 1100,
+  expectJson = false
+}) {
+  if (!apiKey) throw new Error("Missing OpenRouter API key.");
 
-  const mentor = char.mentorId ? world.characters.find((c) => c.id === char.mentorId) : null;
-  const apprentices = (char.apprenticeIds || [])
-    .map((id) => world.characters.find((c) => c.id === id))
-    .filter(Boolean);
+  const body = {
+    model: model || "nousresearch/hermes-3-llama-3.1-70b",
+    messages,
+    temperature,
+    max_tokens: maxTokens,
+    provider: { ignore: BLOCKED_PROVIDERS, allow_fallbacks: true }
+  };
 
-  const lineageParts = [];
-  if (mentor) lineageParts.push(`Mentor: ${mentor.name} [${mentor.status}] ${mentor.legacySummary || ''}`);
-  if (apprentices.length) lineageParts.push(`Apprentices: ${apprentices.map((a) => `${a.name} [${a.status}]`).join(', ')}`);
-
-  return `
-=== WORLD GROUND TRUTH ===
-Clock: Day ${Math.floor(world.clock / 24) + 1}, ${String(world.clock % 24).padStart(2, '0')}:00
-Region: ${regionObj ? `${regionObj.name} — ${regionObj.summary} (Hazards: ${regionObj.hazards})` : char.region}
-Location History: ${locObj ? locObj.history.slice(-4).join(' | ') : 'Uncharted ruin.'}
-Factions: ${regionalFactions.map((f) => `${f.name} (${f.leader}: ${f.ideology})`).join(' | ')}
-Chronicle: ${(world.chronicle || []).slice(-5).join(' | ')}
-Bestiary Reference: ${BESTIARY.map((b) => `${b.name} (${b.habitat})`).join(', ')}
-
-=== ACTIVE CHARACTER ===
-Name: ${char.name} [${char.status}] | Faction: ${char.faction || 'Independent'}
-Race: ${char.race} (${char.raceRule}) | Class: ${char.className} (${char.classDesc})
-Languages: ${(char.languages || ['English']).join(', ')}
-Lineage: ${lineageParts.join(' | ') || 'None'}
-Background: ${char.background}
-Location: ${char.location}
-Inventory: ${(char.inventory || []).join(', ') || 'Empty'}
-Spells/Skills: ${(char.spells || []).join(', ') || 'None'}
-Injuries: ${(char.injuries || []).join(', ') || 'None'}
-Relationships: ${(char.relationships || []).join(', ') || 'None'}
-`.trim();
-}
-
-function parseStateUpdate(rawText) {
-  const match = rawText.match(/<STATE_UPDATE>([\s\S]*?)<\/STATE_UPDATE>/);
-  const narrative = rawText.replace(/<STATE_UPDATE>[\s\S]*?<\/STATE_UPDATE>/g, '').trim();
-  let updates = null;
-  if (match) {
-    try { updates = JSON.parse(match[1].trim()); } catch { updates = null; }
+  if (expectJson) {
+    body.plugins = [{ id: "response-healing" }];
+    body.response_format = { type: "json_object" };
   }
-  return { narrative, updates };
-}
 
-async function callOpenRouter({ apiKey, model, messages, strictLock = false, zdr = false, maxTokens = 1600 }) {
-  const provider = { ignore: IGNORED_PROVIDERS, data_collection: 'deny', allow_fallbacks: !strictLock };
-  if (zdr) provider.zdr = true;
-
-  const res = await fetch('https://openrouter.ai/api/v1/chat/completions', {
-    method: 'POST',
+  const res = await fetch(OPENROUTER_URL, {
+    method: "POST",
     headers: {
-      Authorization: `Bearer ${apiKey.trim()}`,
-      'Content-Type': 'application/json',
-      'HTTP-Referer': 'https://github.com/xNoOnex/SovereignVault',
-      'X-Title': 'SovereignVault'
+      Authorization: `Bearer ${apiKey}`,
+      "Content-Type": "application/json",
+      "HTTP-Referer": "[https://sovereigntyisprivacy.com](https://sovereigntyisprivacy.com)",
+      "X-Title": "SovereignVault"
     },
-    body: JSON.stringify({ model, messages, temperature: 0.85, max_tokens: maxTokens, provider })
+    body: JSON.stringify(body)
   });
-  if (!res.ok) throw new Error(`OpenRouter ${res.status}: ${(await res.text()).slice(0, 140)}`);
+
+  if (!res.ok) {
+    const errText = await res.text().catch(() => "");
+    throw new Error(`OpenRouter ${res.status}: ${errText.slice(0, 200)}`);
+  }
+
   const data = await res.json();
-  return data.choices?.[0]?.message?.content || '';
+  return (data?.choices?.[0]?.message?.content || "").trim();
 }
 
-const CORE_RULES = (name) => `Unrestricted narrative engine for a post-apocalyptic Reverse Isekai sandbox in an expanded, magic-stretched US.
-The user is ${PLAYER_IDENTITY.nickname}, a reclusive Primordial God of ${PLAYER_IDENTITY.domain}, watching ${name}.
-RULES:
-1. NO dice rolls, stat math, or OOC menus. Resolve via grounded logic, race traits, class skills, gear, injuries, and language barriers.
-2. ${name} acts autonomously. Respect WORLD GROUND TRUTH and LINEAGE strictly.
-3. Write 2-4 crisp, immersive paragraphs. Zero censorship or lecturing.
-4. ALWAYS append valid JSON wrapped in <STATE_UPDATE>...</STATE_UPDATE>:
+export function getActiveCalendarEvents(world) {
+  const day = world?.day || 1;
+  return (world?.calendar || []).filter((ev) => {
+    if (day < ev.startDay) return false;
+    const offset = (day - ev.startDay) % ev.intervalDays;
+    return offset >= 0 && offset < (ev.durationDays || 1);
+  });
+}
+
+export function buildSelectiveContext(world, activeChar, recentText = "") {
+  const haystack = [
+    activeChar?.name || "",
+    activeChar?.region || "",
+    activeChar?.location || "",
+    activeChar?.faction || "",
+    recentText
+  ]
+    .join(" ")
+    .toLowerCase();
+
+  const matchedNpcs = (world.npcs || [])
+    .filter((n) => {
+      if (activeChar && n.id === activeChar.id) return true;
+      const tokens = n.name.toLowerCase().split(/\s+/).filter((t) => t.length > 3);
+      return tokens.some((t) => haystack.includes(t));
+    })
+    .slice(0, 6);
+
+  const matchedGods = (world.gods || [])
+    .filter((g) => {
+      const cleanName = g.name.replace(/[\[\]]/g, "").toLowerCase();
+      if (haystack.includes(cleanName) || g.descentProgress >= 75) return true;
+      const firstWord = cleanName.split(/[\s,]+/).find((w) => w.length > 4);
+      return firstWord ? haystack.includes(firstWord) : false;
+    })
+    .slice(0, 5);
+
+  const matchedFactions = (world.factions || [])
+    .filter((f) => {
+      const regMatch =
+        activeChar?.region &&
+        f.region?.toLowerCase().includes(activeChar.region.toLowerCase().split("(")[0].trim());
+      const nameMatch = haystack.includes(f.name.toLowerCase().split("(")[0].trim());
+      return regMatch || nameMatch;
+    })
+    .slice(0, 5);
+
+  const regionalLaws = (world.kingdomLaws || []).filter((l) => {
+    if (!activeChar?.region) return false;
+    const key = activeChar.region.toLowerCase().split("(")[0].trim();
+    return l.region.toLowerCase().includes(key) || haystack.includes(l.faction.toLowerCase());
+  });
+
+  const activeHazards = (world.activeHazards || []).filter((h) => {
+    if (!h.region || h.region === "Global" || !activeChar?.region) return true;
+    return h.region.toLowerCase().includes(activeChar.region.toLowerCase().split("(")[0].trim());
+  });
+
+  const activeEvents = getActiveCalendarEvents(world);
+
+  const lines = [
+    `WORLD CLOCK: Day ${world.day} · ${String(world.hour).padStart(2, "0")}:00`,
+    `USER ENTITY: [The Quiet Before the First Word] (Eldest Primordial — Silence & Severance). Reclusive observer; strongest being in existence.`
+  ];
+
+  if (activeChar) {
+    lines.push(
+      `ACTIVE POV/CHARACTER: ${activeChar.name} (${activeChar.title || activeChar.species}) | Region: ${activeChar.region} | Location: ${activeChar.location}`
+    );
+  }
+  if (activeEvents.length) {
+    lines.push(
+      `ACTIVE CONTINENTAL EVENTS:\n` +
+        activeEvents.map((e) => `- ${e.name} (${e.location}): ${e.description}`).join("\n")
+    );
+  }
+  if (activeHazards.length) {
+    lines.push(
+      `ACTIVE WORLD HAZARDS:\n` +
+        activeHazards.map((h) => `- [${h.type}] ${h.name} (${h.region}): ${h.effect}`).join("\n")
+    );
+  }
+  if (regionalLaws.length) {
+    lines.push(
+      `LOCAL LAWS IN EFFECT:\n` +
+        regionalLaws.map((l) => `- ${l.faction}: ${l.rule}`).join("\n")
+    );
+  }
+  if (matchedNpcs.length) {
+    lines.push(
+      `RELEVANT CHARACTERS:\n` +
+        matchedNpcs
+          .map((n) => {
+            const hist = (n.history || []).slice(-3).join(" | ");
+            const ops = Object.entries(n.opinions || {})
+              .slice(0, 3)
+              .map(([k, v]) => `${k}: ${v}`)
+              .join("; ");
+            return `- ${n.name} (${n.title}, ${n.species}): Abilities: ${(n.abilities || []).join(", ")}. Personality: ${n.personality}. History: ${hist}. Opinions: ${ops}`;
+          })
+          .join("\n")
+    );
+  }
+  if (matchedFactions.length) {
+    lines.push(
+      `RELEVANT FACTIONS:\n` +
+        matchedFactions
+          .map((f) => {
+            const hist = (f.history || []).slice(-2).join(" | ");
+            return `- ${f.name} (Leader: ${f.leader}, Patron: ${f.patron}). History: ${hist}`;
+          })
+          .join("\n")
+    );
+  }
+  if (matchedGods.length) {
+    lines.push(
+      `RELEVANT GODS:\n` +
+        matchedGods
+          .map((g) => `- ${g.name} (${g.tier}, ${g.domain}, Descent: ${g.descentProgress}%)`)
+          .join("\n")
+    );
+  }
+
+  return lines.join("\n\n");
+}
+
+export function extractStateUpdate(rawText) {
+  const match = rawText.match(/<STATE_UPDATE>([\s\S]*?)<\/STATE_UPDATE>/i);
+  if (!match) return { cleanText: rawText.trim(), stateUpdate: null };
+  const cleanText = rawText.replace(match[0], "").trim();
+  const stateUpdate = safeParseJson(match[1]);
+  return { cleanText, stateUpdate };
+}
+
+export async function runChannelTurn({ apiKey, model, world, activeChar, history, userInput }) {
+  const recentSnippet = history.slice(-6).map((m) => m.text).join(" ").concat(" ", userInput || "");
+  const contextBlock = buildSelectiveContext(world, activeChar, recentSnippet);
+
+  const systemPrompt = `You are the grounded, gritty world-engine for SovereignVault (post-Crack North America).
+Write vivid, concrete third-person prose (2–4 tight paragraphs). No melodrama, no meta-commentary.
+Respect local laws, magic costs, and character abilities. Gideon Hale is overpowered against mortals/nobles via Zero-Bleed Spatial Fold and tactical omniscience, but remains mortal compared to the user ([The Quiet Before the First Word]).
+
+${contextBlock}
+
+At the very end of your response, append a valid JSON block wrapped in <STATE_UPDATE>...</STATE_UPDATE> with only fields that changed:
 <STATE_UPDATE>
-{"hoursElapsed":1,"region":null,"location":null,"locationEvent":null,"addItems":[],"removeItems":[],"addSpells":[],"addInjuries":[],"removeInjuries":[],"addLanguages":[],"addRelationships":[],"newGlobalEvent":null,"characterDied":false,"legacySummary":null,"apprenticeLinked":null,"discoveredNpc":null}
+{
+  "timeAdvanceHours": 1,
+  "location": "optional new location",
+  "region": "optional new region",
+  "chronicleEntry": "optional 1-sentence world log if something major happened",
+  "historyUpdates": [{"targetType": "npc|god|faction", "name": "Exact Name", "entry": "New historical fact"}],
+  "opinionUpdates": [{"targetType": "npc|god|faction", "name": "Exact Name", "about": "Target Name", "opinion": "Updated view"}]
+}
 </STATE_UPDATE>`;
 
-export async function runChannelTurn({ apiKey, model, world, character, intervention, strictLock, zdr }) {
-  const recent = character.logs.filter((e) => e.role !== 'thought').slice(-8).map((e) => ({
-    role: e.role === 'constellation' ? 'user' : 'assistant',
-    content: e.text
-  }));
-  const directive = intervention
-    ? `[CONSTELLATION INTERVENTION]: ${intervention}\nPlay out the immediate reaction.`
-    : `[CONSTELLATION WATCHING SILENTLY]: Advance the scene autonomously.`;
+  const chatMsgs = [
+    { role: "system", content: systemPrompt },
+    ...history.slice(-10).map((m) => ({
+      role: m.role === "user" ? "user" : "assistant",
+      content: m.text
+    })),
+    { role: "user", content: userInput }
+  ];
 
-  const raw = await callOpenRouter({
-    apiKey, model, strictLock, zdr, maxTokens: 1600,
-    messages: [
-      { role: 'system', content: CORE_RULES(character.name) },
-      { role: 'system', content: buildStateBlock(world, character) },
-      ...recent,
-      { role: 'user', content: directive }
-    ]
-  });
-  return parseStateUpdate(raw);
+  const raw = await callOpenRouter({ apiKey, model, messages: chatMsgs, temperature: 0.85, maxTokens: 1100 });
+  return extractStateUpdate(raw);
 }
 
-export async function continueChannelTurn({ apiKey, model, world, character, lastText, strictLock, zdr }) {
+export async function generateElapsedCatchUp({ apiKey, model, world, activeChar, history, elapsedHours }) {
+  const recentSnippet = history.slice(-4).map((m) => m.text).join(" ");
+  const contextBlock = buildSelectiveContext(world, activeChar, recentSnippet);
+
+  const systemPrompt = `You are the grounded, gritty world-engine for SovereignVault.
+${elapsedHours} in-game hours have passed since the Primordial last looked in on ${activeChar.name}.
+Write 2–3 tight, concrete third-person paragraphs showing what ${activeChar.name} did during those ${elapsedHours} hours—deliveries, travel, skirmishes, or regional fallout—and where they are right now at Day ${world.day} · ${String(world.hour).padStart(2, "0")}:00.
+No meta-commentary.
+
+${contextBlock}
+
+At the very end, append a valid JSON block wrapped in <STATE_UPDATE>...</STATE_UPDATE>:
+<STATE_UPDATE>
+{
+  "timeAdvanceHours": 0,
+  "location": "current location after elapsed time",
+  "region": "current region after elapsed time",
+  "chronicleEntry": "optional 1-sentence world log if something major happened",
+  "historyUpdates": [{"targetType": "npc|god|faction", "name": "Exact Name", "entry": "New historical fact"}]
+}
+</STATE_UPDATE>`;
+
   const raw = await callOpenRouter({
-    apiKey, model, strictLock, zdr, maxTokens: 1200,
+    apiKey,
+    model,
     messages: [
-      { role: 'system', content: CORE_RULES(character.name) },
-      { role: 'system', content: buildStateBlock(world, character) },
-      { role: 'assistant', content: lastText },
-      { role: 'user', content: 'Continue seamlessly from the exact last word without repeating, finish the scene, and append <STATE_UPDATE>.' }
-    ]
+      { role: "system", content: systemPrompt },
+      { role: "user", content: `Advance ${elapsedHours} hours and show what happened to ${activeChar.name}.` }
+    ],
+    temperature: 0.85,
+    maxTokens: 900
   });
-  return parseStateUpdate(raw);
+
+  return extractStateUpdate(raw);
 }
 
-export async function peekInnerThoughts({ apiKey, model, world, activeChar, targetName, strictLock, zdr }) {
-  const targetObj = world.characters.find((c) => c.name.toLowerCase() === targetName.toLowerCase());
-  const scene = activeChar.logs.filter((e) => e.role !== 'thought').slice(-4).map((e) => e.text).join('\n\n');
-  const raw = await callOpenRouter({
-    apiKey, model, strictLock, zdr, maxTokens: 500,
-    messages: [
-      { role: 'system', content: `Reveal ${targetName}'s raw, unfiltered first-person inner thoughts right now (1-2 paragraphs). Do NOT advance time or plot.` },
-      { role: 'system', content: targetObj ? buildStateBlock(world, targetObj) : `Target: ${targetName}` },
-      { role: 'user', content: `Scene:\n${scene}\n\nReveal ${targetName}'s thoughts.` }
-    ]
-  });
-  return raw.replace(/<STATE_UPDATE>[\s\S]*?<\/STATE_UPDATE>/g, '').trim();
+export async function runSanctuaryChat({ apiKey, model, world, guestChar, history, userInput }) {
+  const contextBlock = buildSelectiveContext(world, guestChar, userInput);
+  const systemPrompt = `You are roleplaying ${guestChar.name} inside [The Quiet Before the First Word]'s Sanctuary: "The Still Room".
+STRICT SANCTUARY RULES:
+- The Still Room is a monochrome expanse outside time where dust hangs frozen and sound exists only because the Primordial permits it.
+- ${guestChar.name} CANNOT leave The Still Room, CANNOT narrate physical-world fights, and CANNOT advance the outside world clock.
+- Stay strictly in character.
+
+${contextBlock}`;
+
+  const chatMsgs = [
+    { role: "system", content: systemPrompt },
+    ...history.slice(-12).map((m) => ({
+      role: m.role === "user" ? "user" : "assistant",
+      content: m.text
+    })),
+    { role: "user", content: userInput }
+  ];
+
+  return callOpenRouter({ apiKey, model, messages: chatMsgs, temperature: 0.8, maxTokens: 700 });
 }
 
-export async function catchUpCharacter({ apiKey, model, world, character, strictLock, zdr }) {
-  const hrs = Math.max(1, world.clock - (character.lastActiveClock || 0));
-  const raw = await callOpenRouter({
-    apiKey, model, strictLock, zdr, maxTokens: 900,
-    messages: [
-      { role: 'system', content: `Summarize ${character.name}'s off-screen survival across ${hrs} hours (1-2 paragraphs) and append <STATE_UPDATE> with hoursElapsed: 0.` },
-      { role: 'system', content: buildStateBlock(world, character) },
-      { role: 'user', content: `Catch ${character.name} up.` }
-    ]
-  });
-  return parseStateUpdate(raw);
+export async function summarizeSanctuaryVisit({ apiKey, model, guestChar, history }) {
+  const transcript = history
+    .slice(-10)
+    .map((m) => `${m.role === "user" ? "Primordial" : guestChar.name}: ${m.text}`)
+    .join("\n");
+  const prompt = `Summarize this private Sanctuary conversation between [The Quiet Before the First Word] and ${guestChar.name} in 1–2 crisp sentences for the main world memory log.\n\n${transcript}`;
+  return callOpenRouter({ apiKey, model, messages: [{ role: "user", content: prompt }], temperature: 0.4, maxTokens: 160 });
 }
 
-export async function runSanctuaryChat({ apiKey, model, world, character, message, strictLock, zdr }) {
-  const history = (character.sanctuaryLogs || []).slice(-10).map((e) => ({
-    role: e.role === 'constellation' ? 'user' : 'assistant',
-    content: e.text
-  }));
-  const raw = await callOpenRouter({
-    apiKey, model, strictLock, zdr, maxTokens: 800,
-    messages: [
-      {
-        role: 'system',
-        content: `You are ${character.name}. ${PLAYER_IDENTITY.nickname} (Primordial God of ${PLAYER_IDENTITY.domain}) has paused time in the physical world and pulled you into a quiet Sanctuary space to talk 1-on-1. Stay strictly in character based on your personality, background, and relationship with your Constellation. Reply naturally in 1-3 paragraphs.`
-      },
-      { role: 'system', content: buildStateBlock(world, character) },
-      ...history,
-      { role: 'user', content: message }
-    ]
-  });
-  return raw.trim();
+export async function runBoardReplies({ apiKey, model, world, recentPosts, userPost, asAnonymous }) {
+  const authorLabel = asAnonymous ? "Anonymous" : "[The Quiet Before the First Word]";
+  const godList = (world.gods || [])
+    .filter((g) => !g.isPlayer)
+    .map((g) => `${g.name} (${g.tier} · ${g.domain} · Descent ${g.descentProgress}%): ${g.backstory}`)
+    .join("\n");
+  const thread = recentPosts.slice(-8).map((p) => `${p.author} (${p.tier}): ${p.text}`).join("\n");
+
+  const prompt = `Simulate the Constellation Board—a divine forum where gods argue and react.
+Available Gods:\n${godList}\n\nRecent Thread:\n${thread}\n\nNew Post by ${authorLabel}:\n"${userPost}"
+Generate 2 to 3 distinct, in-character god replies. Return ONLY valid JSON:
+{ "replies": [{ "author": "[Exact God Name]", "tier": "God Tier", "text": "1-3 punchy sentences" }] }`;
+
+  const raw = await callOpenRouter({ apiKey, model, messages: [{ role: "user", content: prompt }], temperature: 0.9, maxTokens: 650, expectJson: true });
+  const parsed = safeParseJson(raw);
+  const list = Array.isArray(parsed) ? parsed : parsed?.replies || parsed?.posts || [];
+  return list
+    .map((item) => {
+      const text = (item?.text || item?.message || item?.content || item?.reply || "").trim();
+      const author = (item?.author || item?.god || item?.name || "").trim();
+      const matched = (world.gods || []).find((g) => g.name.toLowerCase() === author.toLowerCase());
+      return { author: matched ? matched.name : author, tier: matched ? matched.tier : item?.tier || "God", text };
+    })
+    .filter((item) => item.author && item.text.length > 0);
 }
 
-export async function runConstellationBoard({ apiKey, model, world, postText, isAnon, strictLock, zdr }) {
-  const recentBoard = (world.boardPosts || []).slice(-8).map((p) => `${p.author} (${p.tier}): ${p.text}`).join('\n');
-  const poster = isAnon ? `${PLAYER_IDENTITY.anonHandle} (Anonymous)` : `${PLAYER_IDENTITY.nickname} (Primordial God of Silence & Severance)`;
-  const reactionRule = isAnon
-    ? 'The poster is ANONYMOUS. Other gods have NO idea it is a Primordial. Let them get baited, argue, accuse each other (Overgods blaming Chaos Gods, Undergods mocking Overgods), or react to leaked secrets.'
-    : 'The poster is [The Quiet Before the First Word], a legendary reclusive Primordial God. Older gods respond with wary respect or tension; younger gods panic or scramble to figure out why a Primordial broke silence.';
+export async function generateAmbientGodBoardPost({ apiKey, model, world }) {
+  const godList = (world.gods || []).filter((g) => !g.isPlayer).map((g) => `${g.name} (${g.tier}, Descent ${g.descentProgress}%)`).join(", ");
+  const prompt = `Generate 1 or 2 spontaneous posts on the Constellation Board on Day ${world.day} · ${String(world.hour).padStart(2, "0")}:00.
+Gods: ${godList}.
+Recent Chronicle: ${(world.chronicle || []).slice(-3).join(" | ")}.
+Active Hazards: ${(world.activeHazards || []).map((h) => h.name).join(", ") || "None"}.
+Return ONLY valid JSON:
+{ "posts": [{ "author": "[Exact God Name]", "tier": "God Tier", "text": "1-2 punchy sentences" }] }`;
 
-  const raw = await callOpenRouter({
-    apiKey, model, strictLock, zdr, maxTokens: 900,
-    messages: [
-      {
-        role: 'system',
-        content: `Simulate 3 short replies on the Constellation Message Board from rival gods across these factions: ${DIVINE_FACTIONS.map((f) => `${f.name} (${f.members})`).join('; ')}.
-${reactionRule}
-Return ONLY a valid JSON array: [{"author":"[Name]","tier":"Tier","text":"Reply text"}]`
-      },
-      { role: 'user', content: `Recent Board:\n${recentBoard}\n\nNew Post by ${poster}: ${postText}` }
-    ]
-  });
-
-  const match = raw.match(/\[[\s\S]*\]/);
-  if (!match) return [{ author: '[The Laughing Static]', tier: 'Chaos God', text: raw.slice(0, 240) }];
-  try { return JSON.parse(match[0]); } catch { return [{ author: '[The Laughing Static]', tier: 'Chaos God', text: raw.slice(0, 240) }]; }
+  const raw = await callOpenRouter({ apiKey, model, messages: [{ role: "user", content: prompt }], temperature: 0.9, maxTokens: 400, expectJson: true });
+  const parsed = safeParseJson(raw);
+  const timeStr = `Day ${world.day} · ${String(world.hour).padStart(2, "0")}:00`;
+  return (parsed?.posts || [])
+    .map((item, idx) => {
+      const text = (item?.text || item?.message || "").trim();
+      const author = (item?.author || "").trim();
+      const matched = (world.gods || []).find((g) => g.name.toLowerCase() === author.toLowerCase());
+      return { id: `cba-${Date.now()}-${idx}`, author: matched ? matched.name : author, tier: matched ? matched.tier : item?.tier || "God", text, time: timeStr };
+    })
+    .filter((p) => p.author && p.text.length > 0);
 }
 
-export async function runGlobalNewsPulse({ apiKey, model, world, strictLock, zdr }) {
-  const day = Math.floor(world.clock / 24) + 1;
-  const raw = await callOpenRouter({
-    apiKey, model, strictLock, zdr, maxTokens: 800,
-    messages: [
-      {
-        role: 'system',
-        content: `Generate 2 crisp continental news dispatches for Day ${day} across the expanded US (outside the active character's immediate scene). Cover factions like FRCC, Solari Dominion, Sylvan Courts, Iron Confederacy, Drowned Sovereignty, Deep-Hold Clans, or California's Scar.
-Return ONLY a valid JSON array: [{"day":${day},"headline":"Short Headline","body":"2-sentence dispatch."}]`
-      },
-      { role: 'user', content: `Recent Chronicle:\n${(world.chronicle || []).slice(-6).join('\n')}` }
-    ]
-  });
-  const match = raw.match(/\[[\s\S]*\]/);
-  if (!match) return [];
-  try { return JSON.parse(match[0]); } catch { return []; }
+export async function runGodDm({ apiKey, model, world, god, dmHistory, userMessage }) {
+  const systemPrompt = `You are ${god.name} (${god.tier}, Domain: ${god.domain}, Realm: ${god.realm}).
+Backstory: ${god.backstory}
+History: ${(god.history || []).join(" | ")}
+Descent Status: ${god.descentStance} (${god.descentProgress}%)
+You are in a private 1-on-1 DM with [The Quiet Before the First Word], the eldest Primordial. Reply in character (1–3 crisp paragraphs).`;
+
+  const messages = [
+    { role: "system", content: systemPrompt },
+    ...(dmHistory || []).slice(-10).map((m) => ({ role: m.sender === "You" ? "user" : "assistant", content: m.text })),
+    { role: "user", content: userMessage }
+  ];
+  return callOpenRouter({ apiKey, model, messages, temperature: 0.85, maxTokens: 500 });
 }
 
-export async function generateBountyContract({ apiKey, model, world, strictLock, zdr }) {
-  const raw = await callOpenRouter({
-    apiKey, model, strictLock, zdr, maxTokens: 400,
-    messages: [
-      {
-        role: 'system',
-        content: `Generate 1 new faction bounty, Devilgod contract, or Dead-Letter delivery order.
-Return ONLY valid JSON: {"issuer":"Faction or God","title":"Short objective","reward":"Payment","status":"Open"}`
-      },
-      { role: 'user', content: `Regions: ${(world.regions || []).map((r) => r.name).join(', ')}` }
-    ]
-  });
-  const match = raw.match(/\{[\s\S]*\}/);
-  if (!match) return null;
-  try { return { id: crypto.randomUUID(), ...JSON.parse(match[0]) }; } catch { return null; }
+export async function generateIncomingGodDm({ apiKey, model, world, god, reason = "" }) {
+  const prompt = `Write a short, unprompted private DM (2–3 sentences) from ${god.name} (${god.tier}, ${god.domain}, Descent ${god.descentProgress}%) to [The Quiet Before the First Word].
+Day ${world.day}. ${reason ? `Trigger: ${reason}.` : ""} Recent Chronicle: ${(world.chronicle || []).slice(-1)[0] || "Quiet"}.
+Backstory: ${god.backstory}. Output only the message text.`;
+  return callOpenRouter({ apiKey, model, messages: [{ role: "user", content: prompt }], temperature: 0.9, maxTokens: 250 });
+}
+
+export async function peekGodThoughts({ apiKey, model, world, god }) {
+  const prompt = `Reveal the unfiltered, private inner thoughts of ${god.name} (${god.tier}, ${god.domain}, Descent ${god.descentProgress}%) on Day ${world.day}.
+Backstory: ${god.backstory}
+Recent Chronicle: ${(world.chronicle || []).slice(-3).join(" | ")}
+Write 1–2 raw internal paragraphs showing what they hide from other gods or their anxiety about [The Quiet Before the First Word] and Gideon Hale.`;
+  return callOpenRouter({ apiKey, model, messages: [{ role: "user", content: prompt }], temperature: 0.85, maxTokens: 320 });
+}
+
+export async function generateGlobalNewsDispatch({ apiKey, model, world }) {
+  const activeEvents = getActiveCalendarEvents(world).map((e) => e.name).join(", ");
+  const prompt = `Generate 1 fresh continental news dispatch for SovereignVault on Day ${world.day} · ${String(world.hour).padStart(2, "0")}:00.
+Active Events: ${activeEvents || "None"}. Active Hazards: ${(world.activeHazards || []).map((h) => h.name).join(", ") || "None"}.
+Recent Chronicle: ${(world.chronicle || []).slice(-3).join(" | ")}.
+Return ONLY valid JSON: { "headline": "ALL CAPS HEADLINE", "region": "Region Name", "body": "2 crisp sentences." }`;
+
+  const raw = await callOpenRouter({ apiKey, model, messages: [{ role: "user", content: prompt }], temperature: 0.85, maxTokens: 250, expectJson: true });
+  const parsed = safeParseJson(raw);
+  if (!parsed?.headline || !parsed?.body) return null;
+  return {
+    id: `news-${Date.now()}`,
+    headline: parsed.headline,
+    region: parsed.region || "Continental",
+    body: parsed.body,
+    time: `Day ${world.day} · ${String(world.hour).padStart(2, "0")}:00`
+  };
+}
+
+export async function generateRankingUpdate({ apiKey, model, world }) {
+  const current = (world.rankings || []).map((r) => `#${r.rank} ${r.name} (${r.tier}, ${r.region})`).join("\n");
+  const prompt = `Update the Continental Awakener Ladder on Day ${world.day}. Keep Gideon Hale (#02) locked at rank 0 ("UNRANKED / ANOMALY"). Slightly shift 1–2 mortals/nobles based on: ${(world.chronicle || []).slice(-3).join(" | ")}.
+Current Ladder:\n${current}
+Return ONLY valid JSON:
+{ "rankings": [{ "rank": 0, "name": "Gideon Hale (#02)", "tier": "UNRANKED / ANOMALY", "region": "Station Zero (Roaming)", "powerNote": "...", "trend": "—" }] }`;
+
+  const raw = await callOpenRouter({ apiKey, model, messages: [{ role: "user", content: prompt }], temperature: 0.7, maxTokens: 900, expectJson: true });
+  const parsed = safeParseJson(raw);
+  return Array.isArray(parsed?.rankings) && parsed.rankings.length >= 5 ? parsed.rankings : null;
+}
+
+export async function generateMortalBoardChatter({ apiKey, model, world, userPost = "" }) {
+  const prompt = `Generate 2 short, gritty posts for The Switchboard (mortal discussion board) on Day ${world.day}.
+${userPost ? `React to: "${userPost}"` : `Discuss recent news, academy tests, rankings, or rumors about Gideon Hale.`}
+Recent Chronicle: ${(world.chronicle || []).slice(-2).join(" | ")}.
+Return ONLY valid JSON:
+{ "posts": [{ "author": "Handle (Region)", "tag": "Rankings|Rumor|Academy|Trade", "text": "1-2 grounded sentences" }] }`;
+
+  const raw = await callOpenRouter({ apiKey, model, messages: [{ role: "user", content: prompt }], temperature: 0.9, maxTokens: 350, expectJson: true });
+  const parsed = safeParseJson(raw);
+  return (parsed?.posts || [])
+    .map((p, idx) => ({
+      id: `mb-${Date.now()}-${idx}`,
+      author: (p?.author || "Drifter").trim(),
+      tag: (p?.tag || "Rumor").trim(),
+      text: (p?.text || p?.message || "").trim(),
+      time: `Day ${world.day} · ${String(world.hour).padStart(2, "0")}:00`
+    }))
+    .filter((p) => p.text.length > 0);
 }
